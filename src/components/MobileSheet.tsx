@@ -31,7 +31,7 @@ export function MobileSheet({ title, doneLabel, onClose, children, className }: 
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [closing, setClosing] = useState(false);
   const [dragY, setDragY] = useState(0);
-  const dragRef = useRef<{ y: number; at: number; active: boolean } | null>(null);
+  const dragRef = useRef<{ y: number; at: number; active: boolean; dy: number } | null>(null);
   const closeTimer = useRef<number | undefined>(undefined);
 
   const dismiss = useCallback(() => {
@@ -62,27 +62,35 @@ export function MobileSheet({ title, doneLabel, onClose, children, className }: 
     if (!dialog) return;
     const inHeader = !!(e.target as HTMLElement).closest("header, .sheet-grabber");
     if (!inHeader && dialog.scrollTop > 2) return;
-    dragRef.current = { y: e.touches[0].clientY, at: performance.now(), active: false };
+    dragRef.current = { y: e.touches[0].clientY, at: performance.now(), active: false, dy: 0 };
   };
   const onTouchMove = (e: React.TouchEvent) => {
     const g = dragRef.current;
-    if (!g || e.touches.length !== 1) return;
+    if (!g) return;
+    if (e.touches.length !== 1) { dragRef.current = null; setDragY(0); return; }
     const dy = e.touches[0].clientY - g.y;
     if (!g.active) {
       if (dy < -8) { dragRef.current = null; return; }
       if (dy > 8) g.active = true;
       else return;
     }
-    if (dy > 0) setDragY(dy);
+    if (dy > 0) {
+      g.dy = dy;
+      setDragY(dy);
+    }
   };
   const onTouchEnd = () => {
     const g = dragRef.current;
     dragRef.current = null;
     if (!g?.active) { setDragY(0); return; }
     const dt = Math.max(1, performance.now() - g.at);
-    const velocity = dragY / dt;
-    if (dragY > 84 || (dragY > 36 && velocity > 0.45)) dismiss();
+    const velocity = g.dy / dt;
+    if (g.dy > 84 || (g.dy > 36 && velocity > 0.45)) dismiss();
     else setDragY(0);
+  };
+  const onTouchCancel = () => {
+    dragRef.current = null;
+    setDragY(0);
   };
 
   return createPortal(
@@ -92,7 +100,7 @@ export function MobileSheet({ title, doneLabel, onClose, children, className }: 
       aria-labelledby={heading}
       onCancel={(e) => { e.preventDefault(); dismiss(); }}
       onClick={(e) => { if (e.target === ref.current && e.clientY < ref.current.getBoundingClientRect().top) dismiss(); }}
-      onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
+      onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchCancel}>
       <div className="sheet-grabber" aria-hidden />
       <header><h2 id={heading} ref={titleRef} tabIndex={-1}>{title}</h2>{doneLabel
         ? <button className="sheet-done" onClick={dismiss}>{doneLabel}</button>

@@ -9,6 +9,7 @@ import { useReadAlong, resumeIndex, seekReading, startReading, stopReading, togg
 import { selectionFeedback } from "../lib/feedback";
 import { useStore } from "../store";
 import { t, tr } from "../lib/i18n";
+import { hasActiveSelection } from "../lib/selection";
 import { Modal } from "./Chrome";
 import { ReadAloudSettings } from "./ReadAloud";
 
@@ -124,7 +125,7 @@ export function useReadAlongPage(owner: string, article: React.RefObject<HTMLEle
     if (!active) return false;
     const el = e.target as HTMLElement;
     if (el.closest("a, [data-t]")) return false;
-    if (!window.getSelection()?.isCollapsed) return false; // selecting text, not jumping
+    if (hasActiveSelection()) return false; // selecting text, not jumping
     const s = el.closest<HTMLElement>(".ra-s");
     if (!s) return false;
     setFollow(true);

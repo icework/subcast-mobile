@@ -9,6 +9,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { api } from "./lib/api";
 import { startAutoSync } from "./lib/sync";
 import { selectionFeedback } from "./lib/feedback";
+import { hasActiveSelection } from "./lib/selection";
 import { useReadingSettings } from "./lib/reading";
 import { useRevealOnExpand } from "./lib/reveal";
 import { startJobListeners } from "./lib/jobs";
@@ -113,24 +114,50 @@ export default function App() {
   const historyLen = useStore((s) => s.history.length);
   const canSwipeBack = historyLen > 0 || !["latest", "discover", "library"].includes(view.kind);
   const [edgePull, setEdgePull] = useState(0);
-  const swipeRef = useRef<{ x: number; y: number; active: boolean; armed: boolean } | null>(null);
+  const swipeRef = useRef<{ x: number; y: number; at: number; movedAt: number; active: boolean; armed: boolean; pull: number; cancelled: boolean } | null>(null);
+  useEffect(() => {
+    const onSelectionChange = () => {
+      if (swipeRef.current) {
+        swipeRef.current = null;
+        setEdgePull(0);
+      }
+    };
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () => document.removeEventListener("selectionchange", onSelectionChange);
+  }, []);
   const onTouchStart = (e: React.TouchEvent) => {
-    if (!canSwipeBack || e.touches.length !== 1) return;
+    swipeRef.current = null;
+    if (!canSwipeBack || e.touches.length !== 1 || hasActiveSelection()) return;
     if (document.querySelector('[aria-modal="true"], .mobile-sheet[open]')) return;
+    if ((e.target as HTMLElement | null)?.closest('input, textarea, select, [role="slider"], .seek-wrap, .sel-bar, [data-no-swipe]')) return;
     const touch = e.touches[0];
-    if (touch.clientX <= 28) swipeRef.current = { x: touch.clientX, y: touch.clientY, active: false, armed: false };
+    if (touch.clientX <= 28) swipeRef.current = { x: touch.clientX, y: touch.clientY, at: performance.now(), movedAt: 0, active: false, armed: false, pull: 0, cancelled: false };
   };
   const onTouchMove = (e: React.TouchEvent) => {
     const g = swipeRef.current;
-    if (!g || e.touches.length !== 1) return;
+    if (!g) return;
+    if (e.touches.length !== 1 || g.cancelled || hasActiveSelection()) {
+      swipeRef.current = null;
+      setEdgePull(0);
+      return;
+    }
     const dx = e.touches[0].clientX - g.x;
     const dy = Math.abs(e.touches[0].clientY - g.y);
+    if (!g.movedAt && (Math.abs(dx) > 8 || dy > 8)) {
+      g.movedAt = performance.now();
+      if (g.movedAt - g.at >= 320) {
+        swipeRef.current = null;
+        setEdgePull(0);
+        return;
+      }
+    }
     if (!g.active) {
       if (dy > 18 && dy > dx) { swipeRef.current = null; return; }
       if (dx > 14 && dx > dy * 1.3) g.active = true;
       else return;
     }
     const pull = Math.max(0, Math.min(110, dx));
+    g.pull = pull;
     if (pull >= 72 && !g.armed) { g.armed = true; selectionFeedback(); }
     else if (pull < 72 && g.armed) g.armed = false;
     setEdgePull(pull);
@@ -138,7 +165,11 @@ export default function App() {
   const onTouchEnd = () => {
     const g = swipeRef.current;
     swipeRef.current = null;
-    if (g?.active && edgePull >= 72) useStore.getState().back();
+    if (g?.active && !g.cancelled && g.pull >= 72 && !hasActiveSelection()) useStore.getState().back();
+    setEdgePull(0);
+  };
+  const onTouchCancel = () => {
+    swipeRef.current = null;
     setEdgePull(0);
   };
 
@@ -151,7 +182,7 @@ export default function App() {
   const viewKey = view.kind === "episode" ? `ep:${view.id}` : view.kind === "show" ? `show:${view.id}` : view.kind === "channel" ? `ch:${view.input}` : view.kind === "recent" ? `recent:${view.saved ? 1 : 0}` : view.kind;
   return (
     <div className={`app m-app ${view.kind === "episode" ? "m-full" : ""}`}
-      onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
+      onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchCancel}>
       <main className="main">
         <div key={viewKey} className="m-view-stage">
           {view.kind === "discover" ? <TopBar /> : !["latest", "episode", "library", "show"].includes(view.kind) && <MobileBack />}

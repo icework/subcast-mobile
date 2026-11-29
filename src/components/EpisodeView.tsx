@@ -19,6 +19,7 @@ class PanelBoundary extends Component<{ children: ReactNode }, { error: string |
 }
 import { ChevronLeft, ChevronDown, ChevronRight, ListOrdered, Trash2, Check, BookOpen } from "lucide-react";
 import { isNoted, notedKeys, useNotes } from "../lib/notes";
+import { clearReadingSelection, hasActiveSelection, isHorizontallyScrollable } from "../lib/selection";
 import { LineActions, openLineActions } from "./LineActions";
 import { useLongPress } from "../lib/longPress";
 import { DeepRead } from "./DeepRead";
@@ -440,21 +441,47 @@ function EpisodeBody({ ep, tab, setTab, startAudio }: { ep: Episode; tab: Tab; s
   const [visited, setVisited] = useState<Tab[]>([tab]);
   useEffect(() => { setVisited([tab]); }, [ep.id]);
   useEffect(() => { setVisited((v) => (v.includes(tab) ? v : [...v, tab])); }, [tab]);
-  const tabSwipe = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => { clearReadingSelection(); }, [ep.id, tab]);
+  const tabSwipe = useRef<{ x: number; y: number; at: number; movedAt: number; maxDy: number; cancelled: boolean } | null>(null);
+  useEffect(() => {
+    const onSelectionChange = () => { if (tabSwipe.current) tabSwipe.current.cancelled = true; };
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () => document.removeEventListener("selectionchange", onSelectionChange);
+  }, []);
   const onTabTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length !== 1) return;
+    tabSwipe.current = null;
+    if (e.touches.length !== 1 || hasActiveSelection()) return;
+    if (document.querySelector('[aria-modal="true"], .mobile-sheet[open]')) return;
     const touch = e.touches[0];
     if (touch.clientX <= 30) return; // reserve left edge for swipe-back
-    if ((e.target as HTMLElement).closest(".prompt-chips, .reading-segments, input, textarea, [data-no-swipe]")) return;
-    tabSwipe.current = { x: touch.clientX, y: touch.clientY };
+    if ((e.target as HTMLElement | null)?.closest(".prompt-chips, .reading-segments, input, textarea, select, [role='slider'], .seek-wrap, [data-no-swipe]")) return;
+    if (isHorizontallyScrollable(e.target, e.currentTarget as HTMLElement)) return;
+    tabSwipe.current = { x: touch.clientX, y: touch.clientY, at: performance.now(), movedAt: 0, maxDy: 0, cancelled: false };
   };
+  const onTabTouchMove = (e: React.TouchEvent) => {
+    const start = tabSwipe.current;
+    if (!start) return;
+    if (e.touches.length !== 1 || start.cancelled || hasActiveSelection()) { tabSwipe.current = null; return; }
+    const dx = e.touches[0].clientX - start.x;
+    const dy = Math.abs(e.touches[0].clientY - start.y);
+    if (dy > start.maxDy) start.maxDy = dy;
+    if (!start.movedAt && (Math.abs(dx) > 10 || dy > 10)) {
+      start.movedAt = performance.now();
+      if (start.movedAt - start.at >= 320) { tabSwipe.current = null; return; }
+    }
+    if (dy > 20 && dy > Math.abs(dx) * 1.1) tabSwipe.current = null;
+  };
+  const onTabTouchCancel = () => { tabSwipe.current = null; };
   const onTabTouchEnd = (e: React.TouchEvent) => {
     const start = tabSwipe.current;
     tabSwipe.current = null;
-    if (!start || !e.changedTouches.length) return;
+    if (!start || start.cancelled || !e.changedTouches.length) return;
+    if (hasActiveSelection() || document.querySelector('[aria-modal="true"], .mobile-sheet[open]')) return;
     const dx = e.changedTouches[0].clientX - start.x;
     const dy = Math.abs(e.changedTouches[0].clientY - start.y);
-    if (Math.abs(dx) < 64 || Math.abs(dx) < dy * 2.1) return;
+    const dominantDy = Math.max(dy, start.maxDy);
+    if (Math.abs(dx) < 64 || Math.abs(dx) < dominantDy * 2.1) return;
+    if (!start.movedAt && performance.now() - start.at >= 320) return;
     const i = tabs.findIndex(([k]) => k === tab);
     const next = dx < 0 ? i + 1 : i - 1;
     if (next >= 0 && next < tabs.length) {
@@ -521,7 +548,7 @@ function EpisodeBody({ ep, tab, setTab, startAudio }: { ep: Episode; tab: Tab; s
             if (tab !== k) { selectionFeedback(); setExpanded(false); setTab(k); }
           }}>{label}</button>)}
         </div>
-        <div className="tab-body" onScrollCapture={onListScroll} onTouchMoveCapture={onListDrag} onTouchStart={onTabTouchStart} onTouchEnd={onTabTouchEnd}>
+        <div className="tab-body" onScrollCapture={onListScroll} onTouchMoveCapture={onListDrag} onTouchStart={onTabTouchStart} onTouchMove={onTabTouchMove} onTouchEnd={onTabTouchEnd} onTouchCancel={onTabTouchCancel}>
           {visited.includes("transcript") && (
             <div className={`tab-pane ${tab === "transcript" ? "" : "off"}`} hidden={tab !== "transcript"}>
               <PanelBoundary><TranscriptPanel ep={ep} /></PanelBoundary>
