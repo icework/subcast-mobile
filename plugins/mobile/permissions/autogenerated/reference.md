@@ -12,6 +12,7 @@ Share sheet and now-playing controls
 - `allow-podcast-audio`
 - `allow-update-glass-dock`
 - `allow-present-settings-index`
+- `allow-pick-text-file`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -98,6 +99,32 @@ Enables the now_playing command without any pre-configured scope.
 <td>
 
 Denies the now_playing command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:allow-pick-text-file`
+
+</td>
+<td>
+
+Enables the pick_text_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:deny-pick-text-file`
+
+</td>
+<td>
+
+Denies the pick_text_file command without any pre-configured scope.
 
 </td>
 </tr>

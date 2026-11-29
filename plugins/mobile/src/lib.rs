@@ -186,9 +186,35 @@ pub async fn icloud_write<R: Runtime>(app: &tauri::AppHandle<R>, rel_path: &str,
     }
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickedTextFile {
+    pub name: String,
+    pub content: String,
+}
+
+#[tauri::command]
+async fn pick_text_file<R: Runtime>(app: tauri::AppHandle<R>) -> Result<Option<PickedTextFile>, String> {
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    {
+        let Some(handle) = app.state::<Mobile<R>>().0.clone() else {
+            return Err("no native plugin".into());
+        };
+        handle
+            .run_mobile_plugin_async::<Option<PickedTextFile>>("pickTextFile", Value::Null)
+            .await
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    {
+        let _ = app;
+        Err("only on phones".into())
+    }
+}
+
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("mobile")
-        .invoke_handler(tauri::generate_handler![share, now_playing, clear_now_playing, insets, selection_feedback, podcast_audio, update_glass_dock, present_settings_index])
+        .invoke_handler(tauri::generate_handler![share, now_playing, clear_now_playing, insets, selection_feedback, podcast_audio, update_glass_dock, present_settings_index, pick_text_file])
         .setup(|app, api| {
             #[cfg(target_os = "android")]
             let handle = Some(api.register_android_plugin("ai.qiaomu.subcast.mobileplugin", "MobilePlugin")?);

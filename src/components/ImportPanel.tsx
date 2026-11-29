@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { Check, FileUp, Loader2 } from "lucide-react";
 import { api, errorText } from "../lib/api";
 import { useStore } from "../store";
@@ -7,22 +8,100 @@ import { scheduleAutoSync } from "../lib/sync";
 import { sameFeed } from "../lib/picks";
 
 export interface ImportItem { input: string; title: string; thumb?: string; source: "opml" | "csv" | "newpipe" | "freetube" }
+interface PickedTextFile { name: string; content: string }
 
 const ytChannel = (id: string) => `https://www.youtube.com/channel/${id}`;
+
+function normalizeFeedScheme(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^(?:feed|feeds|itpc|pcast|podcast|podcasts):(?=https?:\/\/)/i, "")
+    .replace(/^(?:feed|feeds|itpc|pcast|podcast|podcasts):\/\//i, "https://");
+}
+
+function decodeXmlEntities(raw: string): string {
+  return raw
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&(apos|#0*39);/gi, "'")
+    .trim();
+}
+
+function sanitizeBrokenXml(xml: string): string {
+  return xml.replace(/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[\da-fA-F]+;)/gi, "&amp;");
+}
+
+function isPhoneNative(): boolean {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return false;
+  return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+    || (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform));
+}
+
+function extractXmlOutlines(xml: string, push: (item: ImportItem) => void) {
+  const pushUrl = (rawUrl: string, rawTitle: string) => {
+    const url = normalizeFeedScheme(rawUrl);
+    if (!url || /^(?:javascript|data|mailto):/i.test(url)) return;
+    if (!/^https?:\/\//i.test(url) && !url.includes(".")) return;
+    const id = url.match(/channel_id=(UC[\w-]{22})/)?.[1];
+    const title = rawTitle.trim() || url;
+    push({ input: id ? ytChannel(id) : url, title, source: "opml" });
+  };
+
+  const readDoc = (doc: Document): number => {
+    let found = 0;
+    doc.querySelectorAll("outline").forEach((o) => {
+      const attrs = new Map<string, string>();
+      for (const a of Array.from(o.attributes)) attrs.set(a.name.toLowerCase(), a.value);
+      const kind = (attrs.get("type") ?? "").toLowerCase();
+      const htmlUrl = attrs.get("htmlurl") ?? "";
+      const rawUrl = attrs.get("xmlurl")
+        || attrs.get("rssurl")
+        || attrs.get("feedurl")
+        || ((kind === "rss" || kind === "atom" || !htmlUrl) ? (attrs.get("url") ?? "") : "");
+      if (!rawUrl) return;
+      found++;
+      pushUrl(rawUrl, attrs.get("title") || attrs.get("text") || "");
+    });
+    return found;
+  };
+
+  const parser = new DOMParser();
+  const rawDoc = parser.parseFromString(xml, "text/xml");
+  if (!rawDoc.querySelector("parsererror") && readDoc(rawDoc) > 0) return;
+
+  const fixedXml = sanitizeBrokenXml(xml);
+  const fixedDoc = parser.parseFromString(fixedXml, "text/xml");
+  if (!fixedDoc.querySelector("parsererror") && readDoc(fixedDoc) > 0) return;
+
+  const htmlDoc = parser.parseFromString(fixedXml, "text/html");
+  if (readDoc(htmlDoc) > 0) return;
+
+  // Last-resort attribute scan for OPML exports with severe XML syntax issues.
+  for (const tag of xml.matchAll(/<outline\b([^>]*)>/gi)) {
+    const body = tag[1] ?? "";
+    const attrs = new Map<string, string>();
+    for (const m of body.matchAll(/([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+      attrs.set(m[1].toLowerCase(), decodeXmlEntities(m[2] ?? m[3] ?? ""));
+    }
+    const kind = (attrs.get("type") ?? "").toLowerCase();
+    const rawUrl = attrs.get("xmlurl")
+      || attrs.get("rssurl")
+      || attrs.get("feedurl")
+      || ((kind === "rss" || kind === "atom" || !attrs.get("htmlurl")) ? (attrs.get("url") ?? "") : "");
+    if (rawUrl) pushUrl(rawUrl, attrs.get("title") || attrs.get("text") || "");
+  }
+}
 
 /** Every subscription a file holds, whatever app wrote it. */
 export function parseImport(name: string, text: string): ImportItem[] {
   const out: ImportItem[] = [];
   const push = (x: ImportItem) => { if (x.input && !out.some((o) => o.input === x.input)) out.push(x); };
-  const trimmed = text.trim();
-  if (trimmed.startsWith("<")) {
+  const trimmed = text.replace(/^\uFEFF/, "").trim();
+  if (trimmed.startsWith("<") || /<(?:opml|outline)\b/i.test(trimmed)) {
     // OPML: Xiaoyuzhou, Pocket Casts, Overcast, Apple Podcasts (macOS), Invidious…
-    const doc = new DOMParser().parseFromString(trimmed, "text/xml");
-    doc.querySelectorAll("outline[xmlUrl], outline[xmlurl]").forEach((o) => {
-      const url = o.getAttribute("xmlUrl") ?? o.getAttribute("xmlurl") ?? "";
-      const id = url.match(/channel_id=(UC[\w-]{22})/)?.[1];
-      push({ input: id ? ytChannel(id) : url, title: o.getAttribute("title") || o.getAttribute("text") || url, source: "opml" });
-    });
+    extractXmlOutlines(trimmed, push);
     return out;
   }
   if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
@@ -60,16 +139,39 @@ export function ImportPanel({ onDone }: { onDone?: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number; failed: number } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const has = (input: string) => shows.some((s) => sameFeed(s.feedUrl, input) || (input.includes("/channel/") && s.feedUrl.includes(input.split("/channel/")[1].slice(2))));
+  const has = (input: string) => {
+    const normalized = normalizeFeedScheme(input);
+    return shows.some((s) => sameFeed(s.feedUrl, normalized) || (normalized.includes("/channel/") && s.feedUrl.includes(normalized.split("/channel/")[1].slice(2))));
+  };
 
   const offer = (list: ImportItem[]) => {
     setItems(list);
     setPicked(new Set(list.filter((x) => !has(x.input)).map((x) => x.input)));
-    if (!list.length) setError(t("文件里没有找到订阅"));
+    setError(list.length ? null : t("文件里没有找到订阅"));
   };
   const fromFile = async (f: File) => {
     setBusy(true); setError(null); setItems(null);
     try { offer(parseImport(f.name, await f.text())); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
+  const pickFile = async () => {
+    if (!isPhoneNative()) {
+      fileInput.current?.click();
+      return;
+    }
+    setBusy(true); setError(null); setItems(null);
+    try {
+      const pickedFile = await invoke<PickedTextFile | null>("plugin:mobile|pick_text_file");
+      if (pickedFile) offer(parseImport(pickedFile.name, pickedFile.content));
+    } catch (e) {
+      const msg = errorText(e);
+      if (/only on phones|not allowed|not found|unknown command/i.test(msg)) {
+        fileInput.current?.click();
+      } else {
+        setError(msg);
+      }
+    } finally {
+      setBusy(false);
+    }
   };
   const go = async () => {
     const list = (items ?? []).filter((x) => picked.has(x.input));
@@ -127,8 +229,8 @@ export function ImportPanel({ onDone }: { onDone?: () => void }) {
         <FileUp size={32} aria-hidden />
         <h3>{t("订阅文件")}</h3>
         <p className="muted">OPML · CSV · JSON · FreeTube</p>
-        <button className="btn primary" onClick={() => fileInput.current?.click()} disabled={busy}>{t("选择文件")}</button>
-        <input ref={fileInput} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void fromFile(f); e.target.value = ""; }} />
+        <button className="btn primary" onClick={() => void pickFile()} disabled={busy}>{t("选择文件")}</button>
+        <input ref={fileInput} type="file" className="sr-only" accept=".opml,.xml,.csv,.json,.db,text/xml,application/xml,text/x-opml,text/csv,application/json" onChange={(e) => { const f = e.target.files?.[0]; if (f) void fromFile(f); e.target.value = ""; }} />
       </div>
       {error && <p className="error-text">{error}</p>}
     </div>

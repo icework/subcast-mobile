@@ -4,7 +4,13 @@ import MediaPlayer
 import SwiftRs
 import Tauri
 import UIKit
+import UniformTypeIdentifiers
 import WebKit
+
+struct PickedTextFilePayload: Encodable {
+  let name: String
+  let content: String
+}
 
 struct ShareArgs: Decodable {
   let text: String?
@@ -144,6 +150,7 @@ class MobilePlugin: Plugin {
   private let podcast = PodcastAudio()
   private let podcastVideo = PodcastVideoSurface()
   private var glassDock: AnyObject?
+  private var textFilePicker: TextFilePicker?
 
   @objc public func updateGlassDock(_ invoke: Invoke) throws {
     guard #available(iOS 26.0, *) else { invoke.resolve(false); return }
@@ -409,6 +416,132 @@ class MobilePlugin: Plugin {
       sheet.completionWithItemsHandler = { _, _, _, _ in invoke.resolve() }
       vc.present(sheet, animated: true)
     }
+  }
+
+  @objc public func pickTextFile(_ invoke: Invoke) {
+    DispatchQueue.main.async {
+      guard let root = self.manager.viewController, root.viewIfLoaded?.window != nil else {
+        invoke.reject("无法打开文件选择器")
+        return
+      }
+      var presenter = root
+      while let next = presenter.presentedViewController, !next.isBeingDismissed {
+        presenter = next
+      }
+      let picker = TextFilePicker { [weak self] result in
+        self?.textFilePicker = nil
+        switch result {
+        case .success(let payload):
+          if let payload {
+            invoke.resolve(payload)
+          } else {
+            invoke.resolve(Optional<PickedTextFilePayload>.none)
+          }
+        case .failure(let error):
+          invoke.reject(error.localizedDescription)
+        }
+      }
+      self.textFilePicker = picker
+      picker.present(from: presenter)
+    }
+  }
+}
+
+private enum PickTextFileError: LocalizedError {
+  case tooLarge
+  case unreadableEncoding
+
+  var errorDescription: String? {
+    switch self {
+    case .tooLarge: return "文件过大，请选择 20 MB 以内的订阅文件"
+    case .unreadableEncoding: return "无法识别文件文本编码"
+    }
+  }
+}
+
+private final class TextFilePicker: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
+  private let finish: (Result<PickedTextFilePayload?, Error>) -> Void
+  private var finished = false
+
+  init(finish: @escaping (Result<PickedTextFilePayload?, Error>) -> Void) {
+    self.finish = finish
+  }
+
+  func present(from presenter: UIViewController) {
+    let controller: UIDocumentPickerViewController
+    if #available(iOS 14.0, *) {
+      controller = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)
+    } else {
+      controller = UIDocumentPickerViewController(documentTypes: ["public.item"], in: .import)
+    }
+    controller.allowsMultipleSelection = false
+    controller.delegate = self
+    controller.presentationController?.delegate = self
+    presenter.present(controller, animated: true)
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    guard let url = urls.first else {
+      complete(.success(nil))
+      return
+    }
+    let accessed = url.startAccessingSecurityScopedResource()
+    defer {
+      if accessed { url.stopAccessingSecurityScopedResource() }
+    }
+    do {
+      let data = try readCoordinatedData(from: url)
+      if data.count > 20 * 1024 * 1024 {
+        complete(.failure(PickTextFileError.tooLarge))
+        return
+      }
+      guard let content = decodeText(data) else {
+        complete(.failure(PickTextFileError.unreadableEncoding))
+        return
+      }
+      complete(.success(PickedTextFilePayload(name: url.lastPathComponent, content: content)))
+    } catch {
+      complete(.failure(error))
+    }
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    complete(.success(nil))
+  }
+
+  func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    complete(.success(nil))
+  }
+
+  private func readCoordinatedData(from url: URL) throws -> Data {
+    var readError: NSError?
+    var fileData: Data?
+    var innerError: Error?
+    let coordinator = NSFileCoordinator()
+    coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &readError) { coordinatedURL in
+      do {
+        fileData = try Data(contentsOf: coordinatedURL)
+      } catch {
+        innerError = error
+      }
+    }
+    if let readError { throw readError }
+    if let innerError { throw innerError }
+    return fileData ?? Data()
+  }
+
+  private func decodeText(_ data: Data) -> String? {
+    if let utf8 = String(data: data, encoding: .utf8) { return utf8 }
+    if let utf16 = String(data: data, encoding: .utf16) { return utf16 }
+    let gb18030 = CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue))
+    if let gb = String(data: data, encoding: String.Encoding(rawValue: gb18030)) { return gb }
+    return String(data: data, encoding: .isoLatin1)
+  }
+
+  private func complete(_ result: Result<PickedTextFilePayload?, Error>) {
+    guard !finished else { return }
+    finished = true
+    finish(result)
   }
 }
 

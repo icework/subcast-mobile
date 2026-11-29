@@ -2,23 +2,32 @@ package ai.qiaomu.subcast.mobileplugin
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.OpenableColumns
 import android.view.HapticFeedbackConstants
 import android.webkit.WebView
+import androidx.activity.result.ActivityResult
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 
 @InvokeArg
 class ShareArgs {
@@ -134,6 +143,7 @@ class MobilePlugin(private val activity: Activity) : Plugin(activity) {
             val uri = FileProvider.getUriForFile(activity, activity.packageName + ".subcast.files", file)
             intent.type = args.mime ?: if (file.name.endsWith(".png")) "image/png" else "text/plain"
             intent.putExtra(Intent.EXTRA_STREAM, uri)
+            intent.clipData = ClipData.newRawUri(args.title ?: file.name, uri)
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } else if (text != null) {
             intent.type = "text/plain"
@@ -142,7 +152,91 @@ class MobilePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.reject("nothing to share"); return
         }
         args.title?.let { intent.putExtra(Intent.EXTRA_SUBJECT, it) }
-        activity.startActivity(Intent.createChooser(intent, args.title))
+        val chooser = Intent.createChooser(intent, args.title)
+        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        activity.startActivity(chooser)
         invoke.resolve()
+    }
+
+    @Command
+    fun pickTextFile(invoke: Invoke) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(invoke, intent, "onPickTextFileResult")
+    }
+
+    @ActivityCallback
+    fun onPickTextFileResult(invoke: Invoke, result: ActivityResult) {
+        if (result.resultCode != Activity.RESULT_OK) {
+            invoke.resolve(null)
+            return
+        }
+        val uri = result.data?.data
+        if (uri == null) {
+            invoke.resolve(null)
+            return
+        }
+        try {
+            val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: "subscriptions.opml"
+            val bytes = activity.contentResolver.openInputStream(uri)?.use { input ->
+                val maxBytes = 20 * 1024 * 1024
+                val buf = ByteArray(8192)
+                val out = ByteArrayOutputStream()
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    if (out.size() + n > maxBytes) {
+                        invoke.reject("文件过大，请选择 20 MB 以内的订阅文件")
+                        return
+                    }
+                    out.write(buf, 0, n)
+                }
+                out.toByteArray()
+            } ?: run {
+                invoke.reject("无法读取所选文件")
+                return
+            }
+            val content = decodeTextBytes(bytes)
+            invoke.resolve(JSObject().apply {
+                put("name", name)
+                put("content", content)
+            })
+        } catch (e: Exception) {
+            invoke.reject(e.message ?: "无法读取所选文件")
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String? {
+        return activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index) else null
+            } else null
+        }
+    }
+
+    private fun decodeTextBytes(bytes: ByteArray): String {
+        if (bytes.size >= 2) {
+            val b0 = bytes[0].toInt() and 0xFF
+            val b1 = bytes[1].toInt() and 0xFF
+            if ((b0 == 0xFE && b1 == 0xFF) || (b0 == 0xFF && b1 == 0xFE)) {
+                return String(bytes, Charsets.UTF_16)
+            }
+        }
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString()
+        } catch (_: Exception) {
+            try {
+                String(bytes, Charset.forName("GB18030"))
+            } catch (_: Exception) {
+                String(bytes, Charsets.UTF_8)
+            }
+        }
     }
 }
