@@ -53,7 +53,7 @@ targets:
         UIBackgroundModes: [audio]
         ITSAppUsesNonExemptEncryption: false
         UIFileSharingEnabled: true
-        NSPhotoLibraryAddUsageDescription: 用于将生成的海报与分享卡片保存到系统相册
+        NSPhotoLibraryAddUsageDescription: "Save generated quote posters and share cards to your Photo Library. / 用于将生成的海报与分享卡片保存到系统相册。"
         LSSupportsOpeningDocumentsInPlace: true
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
@@ -69,8 +69,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 0.1.2
-        CFBundleVersion: "8"
+        CFBundleShortVersionString: 1.0.0
+        CFBundleVersion: "9"
     entitlements:
       path: subcast-mobile_iOS/subcast-mobile_iOS.entitlements
     scheme:

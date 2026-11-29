@@ -30,7 +30,7 @@ SubCast（声渡）是一个播客和视频的双语字幕播放器。我们不�
 
 可选服务只在你填写 Key 并使用相应功能时才会发送数据，它们按各自的隐私政策处理数据。
 
-「匿名分享我生成的字幕、译文和导读」默认开启，可在 设置 › 共享 里关闭。上传的是公开节目的文字内容，用来让其他听众免去重复识别；随机安装编号仅用于防止滥用，无法关联到你本人。
+「匿名分享我生成的字幕、译文和导读」在自编译版中默认开启，在 App Store 商店版中默认关闭；可在 设置 › 通用 里随时开关。开启后仅上传公开节目的文字内容，用来让其他听友免去重复识别；随机安装编号仅用于防止滥用，无法关联到你本人。
 
 ### 儿童
 
@@ -66,7 +66,7 @@ SubCast is a bilingual-subtitle player for podcasts and videos. There is no acco
 
 Optional services receive data only after you add a key and use the feature; they handle it under their own privacy policies.
 
-Sharing is on by default and can be turned off in Settings › Sharing. What is uploaded is text about public episodes, so other listeners don't have to transcribe them again; the random install ID only guards against abuse and cannot identify you.
+Sharing ("Share my subtitles, translations and guides anonymously") is on by default in self-built editions and off by default (opt-in) in the App Store edition; you can toggle it anytime in Settings › General. When enabled, only text for public episodes is uploaded so other listeners don't have to transcribe them again; the random install ID only guards against abuse and cannot identify you.
 
 ### Children
 

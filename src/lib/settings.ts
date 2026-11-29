@@ -1,4 +1,5 @@
 import { api, type CloudAsr, type Provider } from "./api";
+import { STORE } from "./edition";
 import { t, tk, type LangSetting } from "./i18n";
 
 export interface SyncSettings {
@@ -229,7 +230,7 @@ export const DEFAULTS: Settings = {
   uiLang: "auto",
   autoUpdate: true,
   homeBannerHidden: false,
-  shareTranscripts: true,
+  shareTranscripts: !STORE,
   sync: { ...DEFAULT_SYNC },
 };
 
