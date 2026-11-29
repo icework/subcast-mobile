@@ -19,3 +19,17 @@ export async function shareFile(path: string, mime: string, title?: string) {
   if (await nativeShare({ path, mime, title })) return;
   useStore.getState().notify(t("已保存到 {path}", { path: path.split("/").slice(-2).join("/") }));
 }
+
+/** Saves an image directly to the phone's Photos/Gallery, falling back to shareFile when unavailable or denied. */
+export async function saveImageToPhotos(path: string, title?: string) {
+  try {
+    const res = await invoke<{ saved?: boolean }>("plugin:mobile|save_photo", { path, title });
+    if (res?.saved) {
+      useStore.getState().notify(t("已保存到相册"));
+      return;
+    }
+  } catch (e) {
+    console.warn("save_photo", e);
+  }
+  await shareFile(path, "image/png", title);
+}

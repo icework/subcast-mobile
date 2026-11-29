@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Copy, MessageCircle, Image as ImageIcon, Languages, Loader2, X } from "lucide-react";
-import { shareFile } from "../lib/share";
+import { saveImageToPhotos } from "../lib/share";
 import { api, type Episode } from "../lib/api";
 import { CJK, POSTER_FONTS, POSTER_THEMES, copyPosterImage, drawPoster, loadPosterFont, type PosterInput } from "../lib/poster";
 import { showName } from "../lib/picks";
@@ -210,7 +210,7 @@ function PosterDialog({ text, ts, lineZh, lineOrig, getEpisode, onClose }: { tex
   const save = async () => {
     if (!url || saving) return;
     setSaving(true);
-    try { const p = await api.saveImage(name, url); await shareFile(p, "image/png", name); }
+    try { const p = await api.saveImage(name, url); await saveImageToPhotos(p, name); }
     catch (e) { useStore.getState().notify(String(e)); }
     finally { setSaving(false); }
   };
