@@ -227,14 +227,16 @@ function PosterDialog({ text, ts, lineZh, lineOrig, getEpisode, onClose }: { tex
           {fontBusy && url && <span className="poster-busy"><Loader2 className="spin" size={13} /> {t("正在加载字体…")}</span>}
         </div>
         <div className="poster-side">
-          {input?.zh && input.en && <>
-            <p className="poster-label">{t("文字")}</p>
-            <div className="seg-control poster-lang" role="radiogroup">
-              {([["both", t("双语")], ["zh", t("中文")], ["orig", t("原文")]] as const).map(([k, label]) => (
-                <button key={k} type="button" role="radio" aria-checked={lang === k} className={lang === k ? "on" : ""} onClick={() => setLang(k)}>{label}</button>
-              ))}
+          {input?.zh && input.en && (
+            <div className="poster-lang-row">
+              <p className="poster-label">{t("文字")}</p>
+              <div className="seg-control poster-lang" role="radiogroup">
+                {([["both", t("双语")], ["zh", t("中文")], ["orig", t("原文")]] as const).map(([k, label]) => (
+                  <button key={k} type="button" role="radio" aria-checked={lang === k} className={lang === k ? "on" : ""} onClick={() => setLang(k)}>{label}</button>
+                ))}
+              </div>
             </div>
-          </>}
+          )}
           <p className="poster-label">{t("主题")}</p>
           <div className="poster-themes">
             {POSTER_THEMES.map((th) => (
@@ -254,7 +256,7 @@ function PosterDialog({ text, ts, lineZh, lineOrig, getEpisode, onClose }: { tex
               </button>
             ))}
           </div>
-          <p className="muted small">{t("开源字体第一次使用时联网下载，只取海报上用到的字。")}</p>
+          <p className="muted small poster-font-hint">{t("开源字体第一次使用时联网下载，只取海报上用到的字。")}</p>
         </div>
       </div>
       <div className="modal-foot">
