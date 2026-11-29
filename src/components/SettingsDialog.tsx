@@ -11,6 +11,7 @@ import wechatQr from "../assets/about-wechat-qr.jpg";
 import rewardQr from "../assets/about-reward-qr.png";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { shareText } from "../lib/share";
+import { STORE } from "../lib/edition";
 import { api, errorText, llmChat, type CloudAsr, type Provider } from "../lib/api";
 import { useStore } from "../store";
 import { Modal } from "./Chrome";
@@ -321,7 +322,7 @@ function Storage() {
 }
 
 function About() {
-  const [version, setVersion] = useState("0.1.0");
+  const [version, setVersion] = useState("1.0.0");
   const [code, setCode] = useState<"wechat" | "reward" | null>(null);
   useEffect(() => { getVersion().then(setVersion).catch(() => {}); }, []);
 
@@ -341,8 +342,12 @@ function About() {
         <button className="ios-setting-action" onClick={() => void openUrl("https://qiaomu.ai")}>qiaomu.ai<ExternalLink size={16} /></button>
         <button className="ios-setting-action" aria-expanded={code === "wechat"} onClick={() => setCode(code === "wechat" ? null : "wechat")}>{t("关注公众号")}<ChevronDown size={16} /></button>
         {code === "wechat" && <div className="settings-qr"><img src={wechatQr} alt={t("公众号二维码")} /><p>{t("微信搜索「向阳乔木推荐看」")}</p></div>}
-        <button className="ios-setting-action" aria-expanded={code === "reward"} onClick={() => setCode(code === "reward" ? null : "reward")}>{t("请我喝杯咖啡")}<ChevronDown size={16} /></button>
-        {code === "reward" && <div className="settings-qr"><img src={rewardQr} alt={t("赞赏码")} /></div>}
+        {!STORE && (
+          <>
+            <button className="ios-setting-action" aria-expanded={code === "reward"} onClick={() => setCode(code === "reward" ? null : "reward")}>{t("请我喝杯咖啡")}<ChevronDown size={16} /></button>
+            {code === "reward" && <div className="settings-qr"><img src={rewardQr} alt={t("赞赏码")} /></div>}
+          </>
+        )}
       </SettingGroup>
       <p className="settings-footnote">{t("© {year} 向阳乔木 · AGPL-3.0", { year: new Date().getFullYear() })}</p>
     </div>

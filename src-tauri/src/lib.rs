@@ -841,7 +841,7 @@ async fn transcribe(app: AppHandle, state: State<'_, AppState>, episode_id: Stri
             let conn = state.db.lock().unwrap();
             let on = db::get_setting(&conn, "app").ok().flatten()
                 .and_then(|r| serde_json::from_str::<Value>(&r).ok())
-                .and_then(|s| s["shareTranscripts"].as_bool()).unwrap_or(true);
+                .and_then(|s| s["shareTranscripts"].as_bool()).unwrap_or(DEFAULT_SHARE_TRANSCRIPTS);
             (on, install_id(&conn))
         };
         if share_on {
@@ -876,6 +876,8 @@ async fn transcribe(app: AppHandle, state: State<'_, AppState>, episode_id: Stri
     result
 }
 
+const DEFAULT_SHARE_TRANSCRIPTS: bool = !cfg!(feature = "store");
+
 /// A random id for this install; the server stores only a salted hash of it, for vote/report dedupe.
 /// Shares an episode's finished Chinese translation with its recognised transcript, so the next listener gets
 /// bilingual subtitles at once. Only transcripts the shared library takes (speech recognition, ours or shared)
@@ -889,7 +891,7 @@ async fn share_translation(state: State<'_, AppState>, episode_id: String, engin
         let items: Vec<Option<String>> = db::get_blob(&conn, &episode_id, "zh").map_err(e)?.and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
         let made_by = db::get_blob(&conn, &episode_id, "asr-meta").ok().flatten().and_then(|s| serde_json::from_str::<Value>(&s).ok());
         let on = db::get_setting(&conn, "app").ok().flatten().and_then(|r| serde_json::from_str::<Value>(&r).ok())
-            .and_then(|s| s["shareTranscripts"].as_bool()).unwrap_or(true);
+            .and_then(|s| s["shareTranscripts"].as_bool()).unwrap_or(DEFAULT_SHARE_TRANSCRIPTS);
         (ep, t, items, made_by, on, install_id(&conn))
     };
     if !share_on || !matches!(engine.as_str(), "llm" | "google") { return Ok("skipped".into()); }
@@ -932,7 +934,7 @@ async fn share_guide(state: State<'_, AppState>, episode_id: String, text: Strin
         let conn = state.db.lock().unwrap();
         let ep = db::get_episode(&conn, &episode_id).map_err(e)?.ok_or("节目不存在")?;
         let on = db::get_setting(&conn, "app").ok().flatten().and_then(|r| serde_json::from_str::<Value>(&r).ok())
-            .and_then(|s| s["shareTranscripts"].as_bool()).unwrap_or(true);
+            .and_then(|s| s["shareTranscripts"].as_bool()).unwrap_or(DEFAULT_SHARE_TRANSCRIPTS);
         let _ = db::set_blob(&conn, &episode_id, "summary-from", "");
         (ep, on, install_id(&conn))
     };
