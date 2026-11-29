@@ -219,12 +219,23 @@ export interface StatsPosterInput {
   portrait?: string | null;
 }
 
+export function copyPosterImage(dataUrl: string): Promise<void> {
+  const [head, body = ""] = dataUrl.split(",", 2);
+  const mime = head.match(/:([^;]+);/)?.[1] ?? "image/png";
+  const bin = atob(body);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const blob = new Blob([bytes], { type: mime });
+  return navigator.clipboard.write([new ClipboardItem({ [mime]: blob })]);
+}
+
 /** Shareable 4:5 editorial listening summary poster using the same open-source font pipeline. */
 export async function drawStatsPoster(
   input: StatsPosterInput,
   logo?: HTMLImageElement,
   theme: PosterTheme = POSTER_THEMES[0],
   font: PosterFont = POSTER_FONTS[0],
+  skipFontLoad = false,
 ): Promise<HTMLCanvasElement> {
   const W = 1080, P = 88, CW = W - P * 2;
   const c = document.createElement("canvas");
@@ -241,7 +252,7 @@ export async function drawStatsPoster(
     ...input.metrics.flatMap((m) => [m.label, m.value]),
     ...input.topShows.flatMap((s) => [s.title, s.time]),
   ].join("");
-  await loadPosterFont(font, sampleText);
+  if (!skipFontLoad) await loadPosterFont(font, sampleText);
 
   g.font = `600 44px ${F}`;
   const headline = `${input.rangeName}，${t("你听了")} ${input.totalText}`;

@@ -30,8 +30,34 @@ pub fn youtube_video_id(url: &str) -> Option<String> {
 }
 
 /// Works out what a pasted link points at. May fetch a page (YouTube handles, Apple Podcasts ids, HTML pages).
+fn normalize_feed_scheme(input: &str) -> String {
+    let trimmed = input.trim();
+    for prefix in ["feed:", "feeds:", "itpc:", "pcast:", "podcast:", "podcasts:"] {
+        if trimmed.len() > prefix.len() && trimmed[..prefix.len()].eq_ignore_ascii_case(prefix) {
+            let rest = &trimmed[prefix.len()..];
+            if rest.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("http://")) {
+                return format!("http://{}", &rest[7..]);
+            }
+            if rest.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://")) {
+                return format!("https://{}", &rest[8..]);
+            }
+            if let Some(host) = rest.strip_prefix("//") {
+                return format!("https://{host}");
+            }
+        }
+    }
+    if trimmed.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("http://")) {
+        return format!("http://{}", &trimmed[7..]);
+    }
+    if trimmed.get(..8).is_some_and(|s| s.eq_ignore_ascii_case("https://")) {
+        return format!("https://{}", &trimmed[8..]);
+    }
+    trimmed.to_string()
+}
+
 pub async fn resolve(input: &str) -> Result<Source> {
-    let input = input.trim();
+    let normalized = normalize_feed_scheme(input);
+    let input = normalized.as_str();
     if input.is_empty() {
         return Err(anyhow!("请粘贴链接"));
     }
@@ -361,6 +387,16 @@ mod tests {
     fn video_ids() {
         assert_eq!(youtube_video_id("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1").as_deref(), Some("dQw4w9WgXcQ"));
         assert_eq!(youtube_video_id("https://youtu.be/dQw4w9WgXcQ").as_deref(), Some("dQw4w9WgXcQ"));
+    }
+
+    #[test]
+    fn feed_scheme_normalization() {
+        assert_eq!(normalize_feed_scheme("feed://example.com/rss.xml"), "https://example.com/rss.xml");
+        assert_eq!(normalize_feed_scheme("ITPC://podcasts.example.com/feed"), "https://podcasts.example.com/feed");
+        assert_eq!(normalize_feed_scheme("pcast://example.com/rss"), "https://example.com/rss");
+        assert_eq!(normalize_feed_scheme("podcast://example.com/rss"), "https://example.com/rss");
+        assert_eq!(normalize_feed_scheme("feed:https://example.com/rss.xml"), "https://example.com/rss.xml");
+        assert_eq!(normalize_feed_scheme("HTTPS://Example.com/Feed"), "https://Example.com/Feed");
     }
 
     /// Network: the 小宇宙 page carries the full shownotes that rss.qiaomu.ai cuts to ~300 characters.

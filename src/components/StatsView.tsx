@@ -10,7 +10,7 @@ import { isChineseUi, t, tk, useLang } from "../lib/i18n";
 import { PICKS, showName } from "../lib/picks";
 import { llmReady } from "../lib/jobs";
 import { selectionFeedback } from "../lib/feedback";
-import { POSTER_FONTS, POSTER_THEMES, drawStatsPoster, type StatsPosterInput } from "../lib/poster";
+import { POSTER_FONTS, POSTER_THEMES, copyPosterImage, drawStatsPoster, type StatsPosterInput } from "../lib/poster";
 import { shareFile } from "../lib/share";
 import { Modal } from "./Chrome";
 import { Markdown } from "./Markdown";
@@ -482,28 +482,56 @@ function StatsPosterDialog({ input, onClose }: { input: StatsPosterInput; onClos
   const [url, setUrl] = useState<string | null>(null);
   const [themeId, setThemeId] = useState(POSTER_THEMES[0].id);
   const [fontId, setFontId] = useState(POSTER_FONTS[0].id);
+  const [fontBusy, setFontBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const logoRef = useRef<HTMLImageElement | null>(null);
+  const hasPreview = useRef(false);
   useEffect(() => {
     let live = true;
     (async () => {
-      if (!logoRef.current) {
-        const img = new Image(); img.src = logoUrl;
-        await img.decode().catch(() => {});
-        logoRef.current = img;
+      try {
+        setError(null);
+        if (!logoRef.current) {
+          const img = new Image(); img.src = logoUrl;
+          await img.decode().catch(() => {});
+          logoRef.current = img;
+        }
+        const theme = POSTER_THEMES.find((x) => x.id === themeId) ?? POSTER_THEMES[0];
+        const font = POSTER_FONTS.find((x) => x.id === fontId) ?? POSTER_FONTS[0];
+        if (!hasPreview.current && font.css) {
+          const fast = await drawStatsPoster(input, logoRef.current ?? undefined, theme, POSTER_FONTS[0], true);
+          if (!live) return;
+          hasPreview.current = true;
+          setUrl(fast.toDataURL("image/png"));
+        }
+        if (font.css) setFontBusy(true);
+        const canvas = await drawStatsPoster(input, logoRef.current ?? undefined, theme, font);
+        if (!live) return;
+        setFontBusy(false);
+        hasPreview.current = true;
+        setUrl(canvas.toDataURL("image/png"));
+      } catch (e) {
+        if (live) {
+          setFontBusy(false);
+          setError(String((e as any)?.message ?? e));
+        }
       }
-      const theme = POSTER_THEMES.find((x) => x.id === themeId) ?? POSTER_THEMES[0];
-      const font = POSTER_FONTS.find((x) => x.id === fontId) ?? POSTER_FONTS[0];
-      const canvas = await drawStatsPoster(input, logoRef.current ?? undefined, theme, font);
-      if (live) setUrl(canvas.toDataURL("image/png"));
     })();
     return () => { live = false; };
   }, [themeId, fontId, input]);
 
   const name = t("SubCast 收听统计");
-  const save = async () => { if (!url) return; try { const p = await api.saveImage(name, url); await shareFile(p, "image/png", name); } catch (e) { useStore.getState().notify(String(e)); } };
+  const save = async () => {
+    if (!url || saving) return;
+    setSaving(true);
+    try { const p = await api.saveImage(name, url); await shareFile(p, "image/png", name); }
+    catch (e) { useStore.getState().notify(String(e)); }
+    finally { setSaving(false); }
+  };
   const copyImg = async () => {
     if (!url) return;
-    try { const blob = await (await fetch(url)).blob(); await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); useStore.getState().notify(t("图片已复制")); }
+    try { await copyPosterImage(url); useStore.getState().notify(t("图片已复制")); }
     catch { useStore.getState().notify(t("复制失败，请用「保存图片」")); }
   };
 
@@ -511,7 +539,8 @@ function StatsPosterDialog({ input, onClose }: { input: StatsPosterInput; onClos
     <Modal title={t("生成分享卡片")} onClose={onClose} wide>
       <div className="poster-layout">
         <div className="poster-pv">
-          {url ? <img src={url} alt={name} /> : <div className="poster-wait"><Loader2 className="spin" size={18} /> {t("正在生成海报…")}</div>}
+          {url ? <img src={url} alt={name} /> : error ? <p className="error-text">{error}</p> : <div className="poster-wait"><Loader2 className="spin" size={18} /> {t("正在生成海报…")}</div>}
+          {fontBusy && url && <span className="poster-busy"><Loader2 className="spin" size={13} /> {t("正在加载字体…")}</span>}
         </div>
         <div className="poster-side">
           <p className="poster-label">{t("主题")}</p>
@@ -519,7 +548,7 @@ function StatsPosterDialog({ input, onClose }: { input: StatsPosterInput; onClos
             {POSTER_THEMES.slice(0, 4).map((th) => (
               <button key={th.id} type="button" className={`poster-theme ${themeId === th.id ? "on" : ""}`} aria-pressed={themeId === th.id} onClick={() => setThemeId(th.id)}>
                 <span className="swatch" style={{ background: th.bg2 ? `linear-gradient(160deg, ${th.bg}, ${th.bg2})` : th.bg }}><i style={{ background: th.accent }} /><b style={{ color: th.ink }}>文</b></span>
-                <span>{t(th.name)}</span>
+                <span className="poster-theme-name">{t(th.name)}</span>
               </button>
             ))}
           </div>
@@ -537,7 +566,7 @@ function StatsPosterDialog({ input, onClose }: { input: StatsPosterInput; onClos
       <div className="modal-foot">
         <span className="spacer" />
         <button className="btn" onClick={copyImg} disabled={!url}><Copy size={14} /> {t("复制图片")}</button>
-        <button className="btn primary" onClick={save} disabled={!url}>{t("保存图片")}</button>
+        <button className="btn primary" onClick={save} disabled={!url || saving}>{t("保存图片")}</button>
       </div>
     </Modal>
   );

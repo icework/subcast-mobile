@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Copy, MessageCircle, Image as ImageIcon, Languages, Loader2, X } from "lucide-react";
 import { shareFile } from "../lib/share";
 import { api, type Episode } from "../lib/api";
-import { CJK, POSTER_FONTS, POSTER_THEMES, drawPoster, loadPosterFont, type PosterInput } from "../lib/poster";
+import { CJK, POSTER_FONTS, POSTER_THEMES, copyPosterImage, drawPoster, loadPosterFont, type PosterInput } from "../lib/poster";
 import { showName } from "../lib/picks";
 import { useStore } from "../store";
 import { t } from "../lib/i18n";
@@ -126,9 +126,11 @@ function PosterDialog({ text, ts, lineZh, lineOrig, getEpisode, onClose }: { tex
     return saved && POSTER_FONTS.some((f) => f.id === saved) ? saved : POSTER_FONTS[0].id;
   });
   const [fontBusy, setFontBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   // With a translation there are two languages: print both, only the Chinese, or only the original.
   const [lang, setLang] = useState<PosterLang>(() => readPref().lang ?? "both");
   const logo = useRef<HTMLImageElement | null>(null);
+  const hasPreview = useRef(false);
   // Translate and gather the source once; the drawing is redone on every theme or font change.
   useEffect(() => {
     (async () => {
@@ -168,24 +170,53 @@ function PosterDialog({ text, ts, lineZh, lineOrig, getEpisode, onClose }: { tex
     try { localStorage.setItem(PREF, JSON.stringify({ theme: themeId, font: fontId, lang })); } catch { /* private mode */ }
     const shown = input.zh && input.en ? { ...input, zh: lang === "orig" ? "" : input.zh, en: lang === "zh" ? "" : input.en } : input;
     (async () => {
-      const theme = POSTER_THEMES.find((x) => x.id === themeId) ?? POSTER_THEMES[0];
-      let font = POSTER_FONTS.find((x) => x.id === fontId) ?? POSTER_FONTS[0];
-      if (font.css) {
-        setFontBusy(true);
-        const ok = await loadPosterFont(font, [shown.zh, shown.title, shown.show].join(""));
-        if (!live) return;
-        setFontBusy(false);
-        if (!ok) { useStore.getState().notify(t("字体没有加载成功，先用系统字体")); font = POSTER_FONTS[0]; }
+      try {
+        setError(null);
+        const theme = POSTER_THEMES.find((x) => x.id === themeId) ?? POSTER_THEMES[0];
+        let font = POSTER_FONTS.find((x) => x.id === fontId) ?? POSTER_FONTS[0];
+        // Paint immediately with system typography before fetching an open-source webfont so mobile sheets never stall.
+        if (!hasPreview.current && font.css) {
+          const fast = await drawPoster(shown, logo.current ?? undefined, theme, POSTER_FONTS[0]);
+          if (!live) return;
+          hasPreview.current = true;
+          setUrl(fast.toDataURL("image/png"));
+        }
+        if (font.css) {
+          setFontBusy(true);
+          const ok = await loadPosterFont(font, [shown.zh, shown.title, shown.show].join(""));
+          if (!live) return;
+          setFontBusy(false);
+          if (!ok) {
+            useStore.getState().notify(t("字体没有加载成功，先用系统字体"));
+            font = POSTER_FONTS[0];
+          }
+        } else {
+          setFontBusy(false);
+        }
+        const c = await drawPoster(shown, logo.current ?? undefined, theme, font);
+        if (live) {
+          hasPreview.current = true;
+          setUrl(c.toDataURL("image/png"));
+        }
+      } catch (e) {
+        if (live) {
+          setFontBusy(false);
+          setError(String((e as any)?.message ?? e));
+        }
       }
-      const c = await drawPoster(shown, logo.current ?? undefined, theme, font);
-      if (live) setUrl(c.toDataURL("image/png"));
     })();
     return () => { live = false; };
   }, [input, themeId, fontId, lang]);
-  const save = async () => { if (!url) return; try { const p = await api.saveImage(name, url); await shareFile(p, "image/png", name); } catch (e) { useStore.getState().notify(String(e)); } };
+  const save = async () => {
+    if (!url || saving) return;
+    setSaving(true);
+    try { const p = await api.saveImage(name, url); await shareFile(p, "image/png", name); }
+    catch (e) { useStore.getState().notify(String(e)); }
+    finally { setSaving(false); }
+  };
   const copyImg = async () => {
     if (!url) return;
-    try { const blob = await (await fetch(url)).blob(); await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); useStore.getState().notify(t("图片已复制")); }
+    try { await copyPosterImage(url); useStore.getState().notify(t("图片已复制")); }
     catch { useStore.getState().notify(t("复制失败，请用「保存图片」")); }
   };
   return (
@@ -209,7 +240,8 @@ function PosterDialog({ text, ts, lineZh, lineOrig, getEpisode, onClose }: { tex
             {POSTER_THEMES.map((th) => (
               <button key={th.id} type="button" className={`poster-theme ${themeId === th.id ? "on" : ""}`} aria-pressed={themeId === th.id} onClick={() => setThemeId(th.id)}>
                 <span className="swatch" style={{ background: th.bg2 ? `linear-gradient(160deg, ${th.bg}, ${th.bg2})` : th.bg }}><i style={{ background: th.accent }} /><b style={{ color: th.ink }}>文</b></span>
-                <span>{t(th.name)} · {t(th.style)}</span>
+                <span className="poster-theme-name">{t(th.name)}</span>
+                <span className="poster-theme-style">{t(th.style)}</span>
               </button>
             ))}
           </div>
@@ -228,7 +260,7 @@ function PosterDialog({ text, ts, lineZh, lineOrig, getEpisode, onClose }: { tex
       <div className="modal-foot">
         <span className="spacer" />
         <button className="btn" onClick={copyImg} disabled={!url}><Copy size={14} /> {t("复制图片")}</button>
-        <button className="btn primary" onClick={save} disabled={!url}>{t("保存图片")}</button>
+        <button className="btn primary" onClick={save} disabled={!url || saving}>{t("保存图片")}</button>
       </div>
     </Modal>
   );
