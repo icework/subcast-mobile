@@ -36,7 +36,7 @@
     "iOS": {
       "minimumSystemVersion": "15.0",
       "developmentTeam": "BRCU3DPFH4",
-      "bundleVersion": "6"
+      "bundleVersion": "7"
     },
     "android": {
       "minSdkVersion": 26
