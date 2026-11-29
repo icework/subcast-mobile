@@ -212,9 +212,41 @@ async fn pick_text_file<R: Runtime>(app: tauri::AppHandle<R>) -> Result<Option<P
     }
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavePhotoArgs {
+    pub path: String,
+    pub title: Option<String>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavePhotoResult {
+    pub saved: bool,
+}
+
+#[tauri::command]
+async fn save_photo<R: Runtime>(app: tauri::AppHandle<R>, path: String, title: Option<String>) -> Result<SavePhotoResult, String> {
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    {
+        let Some(handle) = app.state::<Mobile<R>>().0.clone() else {
+            return Ok(SavePhotoResult { saved: false });
+        };
+        handle
+            .run_mobile_plugin_async::<SavePhotoResult>("savePhoto", SavePhotoArgs { path, title })
+            .await
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    {
+        let _ = (app, path, title);
+        Ok(SavePhotoResult { saved: false })
+    }
+}
+
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("mobile")
-        .invoke_handler(tauri::generate_handler![share, now_playing, clear_now_playing, insets, selection_feedback, podcast_audio, update_glass_dock, present_settings_index, pick_text_file])
+        .invoke_handler(tauri::generate_handler![share, now_playing, clear_now_playing, insets, selection_feedback, podcast_audio, update_glass_dock, present_settings_index, pick_text_file, save_photo])
         .setup(|app, api| {
             #[cfg(target_os = "android")]
             let handle = Some(api.register_android_plugin("ai.qiaomu.subcast.mobileplugin", "MobilePlugin")?);

@@ -273,6 +273,7 @@ const dict: Record<string, string> = {
   "第 {ts}": "At {ts}",
   "SubCast 摘句 {title}": "SubCast quote {title}",
   "已保存到 {path}": "Saved to {path}",
+  "已保存到相册": "Saved to Photos",
   "下载": "Download",
   "图片已复制": "Image copied",
   "复制失败，请用「保存图片」": "Couldn't copy. Use \"Save image\" instead",

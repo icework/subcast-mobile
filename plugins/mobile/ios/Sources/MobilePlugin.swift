@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import MediaPlayer
+import Photos
 import SwiftRs
 import Tauri
 import UIKit
@@ -10,6 +11,15 @@ import WebKit
 struct PickedTextFilePayload: Encodable {
   let name: String
   let content: String
+}
+
+struct SavePhotoArgs: Decodable {
+  let path: String
+  let title: String?
+}
+
+struct SavePhotoResultPayload: Encodable {
+  let saved: Bool
 }
 
 struct ShareArgs: Decodable {
@@ -413,20 +423,74 @@ class MobilePlugin: Plugin {
       while let next = presenter.presentedViewController, !next.isBeingDismissed {
         presenter = next
       }
+      let host = UIViewController()
+      host.view.backgroundColor = .clear
+      host.modalPresentationStyle = .overFullScreen
       let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
       if UIDevice.current.userInterfaceIdiom == .pad {
         if let pop = sheet.popoverPresentationController {
-          pop.sourceView = presenter.view
-          pop.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.maxY - 80, width: 1, height: 1)
+          pop.sourceView = host.view
+          pop.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.maxY - 80, width: 1, height: 1)
           pop.permittedArrowDirections = []
         }
       } else {
-        // On iOS 26+, configuring popoverPresentationController on iPhone turns the share sheet
-        // into a narrow floating popover anchored at sourceRect instead of a full-width bottom sheet.
-        sheet.modalPresentationStyle = .pageSheet
+        if #available(iOS 27.0, *) {
+          sheet.sheetPresentationController?.preferredPlacement = .center
+        }
+        if #available(iOS 15.0, *) {
+          sheet.sheetPresentationController?.sourceView = nil
+        }
       }
-      sheet.completionWithItemsHandler = { _, _, _, _ in invoke.resolve() }
-      presenter.present(sheet, animated: true)
+      sheet.completionWithItemsHandler = { _, _, _, _ in
+        host.dismiss(animated: false) {
+          invoke.resolve()
+        }
+      }
+      presenter.present(host, animated: false) {
+        host.present(sheet, animated: true)
+      }
+    }
+  }
+
+  @objc public func savePhoto(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(SavePhotoArgs.self)
+    let fileURL = URL(fileURLWithPath: args.path)
+    guard let data = try? Data(contentsOf: fileURL), !data.isEmpty else {
+      invoke.reject("无法读取海报图片文件")
+      return
+    }
+    let writeToLibrary = {
+      PHPhotoLibrary.shared().performChanges({
+        let request = PHAssetCreationRequest.forAsset()
+        let options = PHAssetResourceCreationOptions()
+        if let title = args.title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+          options.originalFilename = title.hasSuffix(".png") ? title : "\(title).png"
+        }
+        request.addResource(with: .photo, data: data, options: options)
+      }) { success, error in
+        if success {
+          invoke.resolve(SavePhotoResultPayload(saved: true))
+        } else {
+          invoke.reject(error?.localizedDescription ?? "无法保存到相册")
+        }
+      }
+    }
+    if #available(iOS 14.0, *) {
+      PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+        if status == .authorized || status == .limited {
+          writeToLibrary()
+        } else {
+          invoke.resolve(SavePhotoResultPayload(saved: false))
+        }
+      }
+    } else {
+      PHPhotoLibrary.requestAuthorization { status in
+        if status == .authorized {
+          writeToLibrary()
+        } else {
+          invoke.resolve(SavePhotoResultPayload(saved: false))
+        }
+      }
     }
   }
 

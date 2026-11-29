@@ -3,10 +3,13 @@ package ai.qiaomu.subcast.mobileplugin
 import android.Manifest
 import android.app.Activity
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.view.HapticFeedbackConstants
 import android.webkit.WebView
@@ -34,6 +37,12 @@ class ShareArgs {
     var text: String? = null
     var path: String? = null
     var mime: String? = null
+    var title: String? = null
+}
+
+@InvokeArg
+class SavePhotoArgs {
+    var path: String = ""
     var title: String? = null
 }
 
@@ -205,6 +214,53 @@ class MobilePlugin(private val activity: Activity) : Plugin(activity) {
             })
         } catch (e: Exception) {
             invoke.reject(e.message ?: "无法读取所选文件")
+        }
+    }
+
+    @Command
+    fun savePhoto(invoke: Invoke) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            invoke.resolve(JSObject().apply { put("saved", false) })
+            return
+        }
+        val args = invoke.parseArgs(SavePhotoArgs::class.java)
+        val file = File(args.path)
+        if (!file.exists()) {
+            invoke.reject("无法读取海报图片文件")
+            return
+        }
+        val base = (args.title?.trim()?.takeIf { it.isNotEmpty() } ?: file.nameWithoutExtension)
+            .replace(Regex("[/\\\\:*?\"<>|]"), "_")
+            .take(60)
+            .ifEmpty { "SubCast" }
+        val displayName = if (base.endsWith(".png", ignoreCase = true)) base else "$base.png"
+        val resolver = activity.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/SubCast")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        if (uri == null) {
+            invoke.resolve(JSObject().apply { put("saved", false) })
+            return
+        }
+        try {
+            resolver.openOutputStream(uri)?.use { out ->
+                file.inputStream().use { input -> input.copyTo(out) }
+            } ?: run {
+                resolver.delete(uri, null, null)
+                invoke.resolve(JSObject().apply { put("saved", false) })
+                return
+            }
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            invoke.resolve(JSObject().apply { put("saved", true) })
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            invoke.reject(e.message ?: "无法保存到相册")
         }
     }
 

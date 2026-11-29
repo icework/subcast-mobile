@@ -13,6 +13,7 @@ Share sheet and now-playing controls
 - `allow-update-glass-dock`
 - `allow-present-settings-index`
 - `allow-pick-text-file`
+- `allow-save-photo`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -229,6 +230,32 @@ Enables the remove_listener command without any pre-configured scope.
 <td>
 
 Denies the remove_listener command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:allow-save-photo`
+
+</td>
+<td>
+
+Enables the save_photo command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:deny-save-photo`
+
+</td>
+<td>
+
+Denies the save_photo command without any pre-configured scope.
 
 </td>
 </tr>

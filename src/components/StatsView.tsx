@@ -11,7 +11,7 @@ import { PICKS, showName } from "../lib/picks";
 import { llmReady } from "../lib/jobs";
 import { selectionFeedback } from "../lib/feedback";
 import { POSTER_FONTS, POSTER_THEMES, copyPosterImage, drawStatsPoster, type StatsPosterInput } from "../lib/poster";
-import { shareFile } from "../lib/share";
+import { saveImageToPhotos } from "../lib/share";
 import { Modal } from "./Chrome";
 import { Markdown } from "./Markdown";
 import { EmptyState, HeadphonesArt } from "./Illustrations";
@@ -525,7 +525,7 @@ function StatsPosterDialog({ input, onClose }: { input: StatsPosterInput; onClos
   const save = async () => {
     if (!url || saving) return;
     setSaving(true);
-    try { const p = await api.saveImage(name, url); await shareFile(p, "image/png", name); }
+    try { const p = await api.saveImage(name, url); await saveImageToPhotos(p, name); }
     catch (e) { useStore.getState().notify(String(e)); }
     finally { setSaving(false); }
   };
