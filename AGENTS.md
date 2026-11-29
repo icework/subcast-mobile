@@ -18,6 +18,7 @@ The iOS / Android build of SubCast (desktop: `../subcast`). Read README.md first
 - **Driving the simulator** (agent device access off): during `npm run ios`, write `public/__nav.json`
   (see `src/lib/devnav.ts`); WebView console lines land in `/tmp/subcast-webview.log`. Android: `adb shell input tap`
   uses the screen's real pixels, not the downscaled screenshot.
+- **Auto-install to owner's iPhone**: After completing iOS or UI changes, automatically build (`VITE_STORE=1 npx tauri ios build --archive-only --export-method debugging --features store`), install `src-tauri/gen/apple/build/subcast-mobile_iOS.xcarchive/Products/Applications/SubCast.app` onto the connected physical iPhone (`xcrun devicectl list devices` → `available (paired)`, e.g. `向阳乔木`), and launch `ai.qiaomu.subcast.mobile` unless the user asks otherwise.
 - **Full screen on iOS**: a full-screen AVPlayerViewController takes the WebView out of the window, so
   `requestAnimationFrame` stops and anything the page measures or pushes freezes. Native full screen gets its
   subtitles as a cue timeline (`video-cues`, `buildCues`); the web `<video>` fallback gets a WebVTT track.
