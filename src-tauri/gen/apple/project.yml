@@ -53,6 +53,7 @@ targets:
         UIBackgroundModes: [audio]
         ITSAppUsesNonExemptEncryption: false
         UIFileSharingEnabled: true
+        NSPhotoLibraryAddUsageDescription: 用于将生成的海报与分享卡片保存到系统相册
         LSSupportsOpeningDocumentsInPlace: true
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true

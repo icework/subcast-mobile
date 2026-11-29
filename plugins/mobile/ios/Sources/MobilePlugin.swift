@@ -405,16 +405,28 @@ class MobilePlugin: Plugin {
     }
     if items.isEmpty { invoke.reject("nothing to share"); return }
     DispatchQueue.main.async {
-      guard let vc = self.manager.viewController else { invoke.reject("no view"); return }
+      guard let root = self.manager.viewController, root.viewIfLoaded?.window != nil else {
+        invoke.reject("no view")
+        return
+      }
+      var presenter = root
+      while let next = presenter.presentedViewController, !next.isBeingDismissed {
+        presenter = next
+      }
       let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
-      // iPad shows it as a popover, which needs an anchor.
-      if let pop = sheet.popoverPresentationController {
-        pop.sourceView = vc.view
-        pop.sourceRect = CGRect(x: vc.view.bounds.midX, y: vc.view.bounds.maxY - 80, width: 1, height: 1)
-        pop.permittedArrowDirections = []
+      if UIDevice.current.userInterfaceIdiom == .pad {
+        if let pop = sheet.popoverPresentationController {
+          pop.sourceView = presenter.view
+          pop.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.maxY - 80, width: 1, height: 1)
+          pop.permittedArrowDirections = []
+        }
+      } else {
+        // On iOS 26+, configuring popoverPresentationController on iPhone turns the share sheet
+        // into a narrow floating popover anchored at sourceRect instead of a full-width bottom sheet.
+        sheet.modalPresentationStyle = .pageSheet
       }
       sheet.completionWithItemsHandler = { _, _, _, _ in invoke.resolve() }
-      vc.present(sheet, animated: true)
+      presenter.present(sheet, animated: true)
     }
   }
 
