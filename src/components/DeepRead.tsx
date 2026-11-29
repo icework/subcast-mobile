@@ -9,6 +9,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, type Episode } from "../lib/api";
 import { useStore } from "../store";
 import { t } from "../lib/i18n";
+import { hasActiveSelection } from "../lib/selection";
 
 const KEEP = new Set(["P", "H2", "H3", "H4", "BLOCKQUOTE", "UL", "OL", "LI", "STRONG", "EM", "B", "I", "A", "BR", "HR", "SPAN", "ASIDE", "FIGURE", "FIGCAPTION", "CODE", "PRE"]);
 
@@ -70,6 +71,10 @@ export function DeepRead({ ep, children, onMissing }: { ep: Episode; children?: 
         className="deep-body"
         dangerouslySetInnerHTML={{ __html: marked.html }}
         onClick={(e) => {
+          if (hasActiveSelection()) {
+            if ((e.target as HTMLElement).closest("a")) e.preventDefault();
+            return;
+          }
           if (reading.onClick(e)) return;
           const el = e.target as HTMLElement;
           const ts = el.closest<HTMLElement>("[data-t]");

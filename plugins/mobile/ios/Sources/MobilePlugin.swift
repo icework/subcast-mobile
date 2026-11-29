@@ -671,5 +671,11 @@ private extension WKWebView {
       builder.remove(menu: .lookup)
       builder.remove(menu: .share)
     }
+    if #available(iOS 17.0, *) {
+      builder.remove(menu: .autoFill)
+    }
+    if builder.menu(for: .root) != nil {
+      builder.replaceChildren(ofMenu: .root) { _ in [] }
+    }
   }
 }

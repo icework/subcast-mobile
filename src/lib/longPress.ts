@@ -16,6 +16,7 @@ export function useLongPress(container: RefObject<HTMLElement | null>, selector:
     let timer = 0, x = 0, y = 0, target: HTMLElement | null = null, fired = 0;
     const clear = () => { window.clearTimeout(timer); timer = 0; target?.classList.remove("pressing"); target = null; };
     const down = (e: PointerEvent) => {
+      if (!e.isPrimary) { clear(); return; }
       if (e.button !== 0) return;
       const el = (e.target as HTMLElement).closest<HTMLElement>(selector);
       if (!inside(el)) return;
