@@ -3,6 +3,8 @@ import { api, type Episode, type Show } from "./lib/api";
 import { DEFAULTS, loadSettings, type Settings } from "./lib/settings";
 import { IS_MAC, setLang, t } from "./lib/i18n";
 import { STORE } from "./lib/edition";
+import { isSaved } from "./lib/offline";
+import { episodeForPlayback, type PlaybackEpisode, type PlaybackMode } from "./lib/playbackMode";
 
 export interface ShowFinder {
   searchOpen: boolean;
@@ -46,7 +48,7 @@ interface State {
   view: View;
   history: View[];
   /** The episode loaded in the player (may differ from the one being viewed). */
-  current: Episode | null;
+  current: PlaybackEpisode | null;
   time: number;
   bufferedUntil: number;
   length: number;
@@ -74,7 +76,7 @@ interface State {
   saveSettings(patch: Partial<Settings>): Promise<void>;
   openEpisode(ep: Episode): void;
   /** Loads an episode into the player without navigating. */
-  load(ep: Episode): void;
+  load(ep: Episode, mode?: PlaybackMode): void;
   notify(text: string, kind?: "cache"): void;
   openSettings(section?: "model" | "asr" | "tts" | "general" | "storage" | "about" | "sync"): void;
   /** Checks every subscription for new episodes; tells the user when there are some. */
@@ -148,15 +150,15 @@ export const useStore = create<State>((set, get) => ({
     // The episode page decides whether to load it into the player (it leaves a playing episode alone).
     get().go({ kind: "episode", id: ep.id });
   },
-  load(ep) {
+  load(ep, mode) {
     const s = get();
     if (s.current?.id === ep.id) return;
-    // Store edition on iPhone: YouTube only plays in its own player sheet, so an episode that also has podcast audio
-    // plays that audio right here, with its subtitles; the video stays one tap away (音频/视频).
-    if (STORE && IS_MAC && ep.videoId && ep.audioUrl) ep = { ...ep, videoId: undefined };
+    const saved = isSaved(ep.id);
+    const preferAudio = s.settings.audioOnlyByDefault || (!navigator.onLine && saved) || (STORE && IS_MAC && !!ep.audioUrl);
+    const current = episodeForPlayback(ep, mode ?? (preferAudio ? "audio" : "video"), saved, !STORE);
     const requested = s.playWhenReady === ep.id;
     set({
-      current: ep, bufferedUntil: 0, time: ep.progress || 0, length: ep.duration || 0, playing: false,
+      current, bufferedUntil: 0, time: ep.progress || 0, length: ep.duration || 0, playing: false,
       player: s.player?.episodeId === ep.id ? s.player : null,
       playWhenReady: requested ? ep.id : null, loadingSince: requested ? s.loadingSince : null,
     });

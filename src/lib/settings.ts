@@ -51,6 +51,8 @@ export interface Settings {
   showRates?: Record<string, number>;
   skipForward?: number;
   autoNext?: boolean;
+  /** Prefer audio for newly loaded episodes, without changing manual choices for the current episode. */
+  audioOnlyByDefault: boolean;
   shortcuts?: Partial<Record<import("./shortcuts").ActionId, string[]>>;
   /** The local agent SubCast switched in on its own (shown as such in settings). */
   autoPicked?: string;
@@ -216,6 +218,7 @@ export const DEFAULTS: Settings = {
   useShowNotes: true,
   subtitleMode: "bilingual",
   playbackRate: 1,
+  audioOnlyByDefault: false,
   asrEngine: "deepseek",
   cloudAsr: Object.fromEntries(ASR_SERVICES.map((a) => [a.id, a])),
   ttsEngine: "",
