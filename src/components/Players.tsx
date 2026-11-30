@@ -19,6 +19,7 @@ import { useJobs } from "../lib/jobs";
 import { buildCues, type Cue } from "./EpisodeView";
 import { chapterAt, type Chapter } from "../lib/chapters";
 import { STORE } from "../lib/edition";
+import { type PlaybackEpisode } from "../lib/playbackMode";
 
 const SAVE_EVERY = 10;
 /** Starts an episode as soon as its player exists: right away when it does, or when it appears (a YouTube
@@ -122,7 +123,38 @@ function mediaHandle(el: HTMLMediaElement, episodeId: string) {
 /** The audio element lives at the app root so playback continues while browsing. */
 export function AudioEngine() {
   const current = useStore((s) => s.current);
-  return current && !current.videoId ? <EpisodeAudio key={current.id} audio={current} /> : null;
+  return current && !current.videoId ? <SelectedAudio key={current.id} audio={current} /> : null;
+}
+
+function SelectedAudio({ audio }: { audio: PlaybackEpisode }) {
+  const saved = useOffline((s) => !!s.saved[audio.id]);
+  if (!saved && !audio.audioUrl && audio.audioOnlyVideoId) {
+    return <YouTubeAudio key={audio.audioOnlyVideoId} audio={audio} videoId={audio.audioOnlyVideoId} />;
+  }
+  return <EpisodeAudio audio={audio} />;
+}
+
+function YouTubeAudio({ audio, videoId }: { audio: Episode; videoId: string }) {
+  const [attempt, setAttempt] = useState(0);
+  const [url, setUrl] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const pending = useStore((s) => s.playWhenReady === audio.id);
+  const [started, setStarted] = useState(false);
+  useEffect(() => { if (pending) setStarted(true); }, [pending]);
+  useEffect(() => {
+    if (!started) return;
+    let active = true;
+    void api.youtubeAudio(videoId).then(({ url }) => {
+      if (active) setUrl(url);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [videoId, attempt, started]);
+  if (failed) return <AudioFailed ep={audio} asked={true} reason={t("这集暂时取不到音轨，可以切回视频")} onRetry={() => {
+    setUrl(undefined);
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  }} />;
+  return url ? <WebAudio audio={audio} override={url} onFail={() => setFailed(true)} /> : null;
 }
 
 type AudioRoute = "system" | "system-relay" | "web" | "web-original" | "web-relay";

@@ -1,4 +1,3 @@
-import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -7,23 +6,16 @@ plugins {
     id("rust")
 }
 
-val tauriProperties = Properties().apply {
-    val propFile = file("tauri.properties")
-    if (propFile.exists()) {
-        propFile.inputStream().use { load(it) }
-    }
-}
-
 android {
     compileSdk = 37
     namespace = "ai.qiaomu.subcast.mobile"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "true" // the UI is served from http://localhost; many podcast feeds are plain http
-        applicationId = "ai.qiaomu.subcast.mobile"
+        applicationId = "dev.icework.subcast.audio"
         minSdk = 26
         targetSdk = 37
-        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
-        versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+        versionCode = 1204
+        versionName = "0.1.2-audio.4"
     }
     buildTypes {
         getByName("debug") {

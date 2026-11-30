@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">"SubCast"</string>
-    <string name="main_activity_title">"SubCast"</string>
+    <string name="app_name">SubCast Audio</string>
+    <string name="main_activity_title">SubCast Audio</string>
 </resources>

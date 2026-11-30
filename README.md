@@ -220,3 +220,18 @@ git clone https://github.com/joeseesun/subcast-mobile.git && cd subcast-mobile &
 - Tested mostly on iPhone; Android builds and runs but has seen less device testing.
 
 **License:** [AGPL-3.0-only](LICENSE), same as the desktop app.
+
+## SubCast Audio · Icework Android build
+
+This fork can prefer audio for newly loaded episodes under Settings → Playback → Audio only by default. The episode page's Audio / Video menu overrides the default for the current episode without changing the setting. A switch keeps the current position and play/pause intent. The player uses existing downloaded or publisher-provided audio first. For an eligible YouTube-only episode it requests the same type of audio track as the upstream download feature, but streams it instead of automatically downloading the entire episode. If the track cannot be obtained, use the same menu to return to video. This does not change the store edition's YouTube restrictions.
+
+The Android package is `dev.icework.subcast.audio`; it installs beside the upstream app, with separate settings and playback data. It is an unofficial AGPL-3.0-only build. Keep the fork's release keystore and its passphrase outside this repository; use the same certificate for future upgrades of this package.
+
+### 设置页滚动回归测试
+
+```sh
+npx playwright-core install chromium
+npm run test:settings-scroll
+```
+
+也可用 `CHROMIUM_PATH` 指定已安装的 Chromium/Chrome。测试模拟 Android 触屏和安全区，验证短屏、横屏和较长的通用设置都能滑到底，且顶部导航不随内容滚动；不需要 Android SDK 或真实账号。
