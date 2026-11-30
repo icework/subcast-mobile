@@ -12,7 +12,8 @@
     "i18n": "node scripts/i18n.mjs",
     "ios": "tauri ios dev",
     "android": "tauri android dev",
-    "test:playback": "node --test scripts/playback-mode.test.mjs && node scripts/playback-mode.browser.mjs"
+    "test:playback": "node --test scripts/playback-mode.test.mjs && node scripts/playback-mode.browser.mjs",
+    "test:settings-scroll": "node scripts/settings-scroll.browser.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

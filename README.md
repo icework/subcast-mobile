@@ -144,6 +144,7 @@ src-tauri/gen/apple, android   Xcode / Gradle 工程
 
 - 改完跑这三项检查：`npx tsc --noEmit -p .`、`npm run i18n -- --strict`、`cd src-tauri && cargo test --lib`。
 - 播放模式回归测试（Node 22.18+）：`npx playwright-core install chromium` 后运行 `npm run test:playback`。
+- 设置滚动回归测试：安装 Chromium 后运行 `npm run test:settings-scroll`，覆盖手机竖屏、短屏和横屏的触摸滚动。
 - 新增界面文字写成 `t("中文")`，再到 `src/locales/{en,ja,zh-TW}.ts` 补翻译。
 - 新增 Tauri 命令要改四处：Rust 函数、`invoke_handler`、`src-tauri/build.rs` 的 COMMANDS、`capabilities/default.json`。
 - 常见的坑（WebView、iOS 全屏、Android 安全区等）写在 [AGENTS.md](AGENTS.md) 里，用 AI 编程工具改代码时它也会先读这个文件。
