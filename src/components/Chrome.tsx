@@ -1,10 +1,10 @@
 import { useShallow } from "zustand/react/shallow";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Link2, Loader2, Plus, Search, X, Import } from "lucide-react";
 import { api, errorText, type SearchResult } from "../lib/api";
 import { ImportPanel } from "./ImportPanel";
 import { useStore } from "../store";
-import { PICKS, deepPickFor, isSubscribed, pickName, showName } from "../lib/picks";
+import { PICKS, deepPickFor, isSubscribed, pickName, sameFeed, showName } from "../lib/picks";
 import { isChineseUi, t, tr, useLang } from "../lib/i18n";
 import { scheduleAutoSync } from "../lib/sync";
 import { useShowName } from "../lib/zh";
@@ -52,29 +52,55 @@ export function LibraryShows() {
 
 const looksLikeLink = (t: string) => /^(https?:\/\/|@)|youtube\.com|youtu\.be|xiaoyuzhoufm\.com|feed\.xyzfm\.space|podcasts\.apple\.com|\.(xml|rss)\b/i.test(t.trim());
 
+function useSubscriptionSearch(input: string) {
+  const term = looksLikeLink(input) ? "" : input.trim();
+  const [search, setSearch] = useState<{ term: string; results: SearchResult[] | null; error?: string } | null>(null);
+  useEffect(() => {
+    if (!term) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void api.searchPodcasts(term, /[\u4e00-\u9fff]/.test(term) ? "CN" : "US").then((results) => {
+        if (active) setSearch({ term, results });
+      }, (error) => {
+        if (active) setSearch({ term, results: null, error: errorText(error) });
+      });
+    }, 300);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [term]);
+  const current = term && search?.term === term ? search : null;
+  return { searching: Boolean(term && !current), results: current?.results ?? null, error: current?.error };
+}
+
+function SubscriptionResult({ result, subscribed, adding, onOpen, onSubscribe }: {
+  result: SearchResult; subscribed: boolean; adding: string | null; onOpen: () => void; onSubscribe: () => void;
+}) {
+  const detail = [result.source === "youtube" ? t("YouTube 频道") : "", result.author].filter(Boolean).join(" · ");
+  return <div className="drop-row">
+    {result.cover ? <img src={result.cover} alt="" /> : <div className="cover-fallback">{result.title.slice(0, 1)}</div>}
+    <button type="button" className="drop-meta search-result-title" onClick={onOpen}>
+      <BiTitle as="span" text={result.title} className="ep-name" subClassName="clamp1" />
+      {detail && <span className="meta-line clamp1">{detail}</span>}
+    </button>
+    {subscribed ? <span className="sub-done">{t("已订阅")}</span> : <button type="button" className="btn sm" onClick={onSubscribe} disabled={adding != null}>
+      {adding === result.feedUrl ? <Loader2 size={13} className="spin" /> : <Plus size={13} />} {t("订阅")}
+    </button>}
+  </div>;
+}
+
 /** The bar above every page: back, one search box that subscribes to pasted links or searches by name, settings. */
 export function TopBar() {
   const { history, back, reloadShows, go, openEpisode, notify, shows } = useStore(useShallow((s) => ({ history: s.history, back: s.back, reloadShows: s.reloadShows, go: s.go, openEpisode: s.openEpisode, notify: s.notify, shows: s.shows })));
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [results, setResults] = useState<SearchResult[] | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
-  const timer = useRef<number | undefined>(undefined);
+  const { searching, results, error } = useSubscriptionSearch(q);
   const link = looksLikeLink(q);
-  useEffect(() => {
-    window.clearTimeout(timer.current);
-    if (!q.trim() || link) { setResults(null); return; }
-    timer.current = window.setTimeout(async () => {
-      setBusy(true);
-      try { setResults((await api.searchPodcasts(q.trim(), /[\u4e00-\u9fff]/.test(q) ? "CN" : "US")).slice(0, 8)); } catch { setResults([]); } finally { setBusy(false); }
-    }, 300);
-  }, [q]);
   const subscribe = async (input: string) => {
+    if (adding != null) return;
     setAdding(input);
     try {
       const r = await api.addSubscription(input);
-      setQ(""); setOpen(false); setResults(null);
+      setQ(""); setOpen(false);
       if (r.show) { await reloadShows(); scheduleAutoSync(); notify(t("已订阅「{name}」", { name: r.show.title })); go({ kind: "show", id: r.show.id }); }
       else if (r.episode) openEpisode(r.episode);
     } catch (e) { notify(errorText(e)); } finally { setAdding(null); }
@@ -92,20 +118,16 @@ export function TopBar() {
             onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") { setQ(""); (e.target as HTMLInputElement).blur(); } }} />
-          {busy || adding ? <Loader2 size={14} className="spin" /> : link ? <button className="link-btn" onMouseDown={(e) => e.preventDefault()} onClick={submit}>{t("添加")}</button> : null}
+          {searching || adding ? <Loader2 size={14} className="spin" /> : link ? <button className="link-btn" onMouseDown={(e) => e.preventDefault()} onClick={submit}>{t("添加")}</button> : null}
         </div>
-        {open && results && (
-          <div className="search-drop">
-            {results.length === 0 ? <div className="drop-empty"><SearchArt /><p className="muted small">{t("没有找到，换个关键词试试")}</p></div> : results.map((r) => {
-              const done = shows.some((s) => s.feedUrl === r.feedUrl);
-              return (
-                <div key={r.feedUrl} className="drop-row" onMouseDown={(e) => e.preventDefault()}>
-                  {r.cover ? <img src={r.cover} alt="" /> : <div className="cover-fallback">{r.title.slice(0, 1)}</div>}
-                  <div className="drop-meta"><BiTitle text={r.title} className="ep-name" subClassName="clamp1" /><p className="meta-line clamp1">{r.author}</p></div>
-                  {done ? <span className="sub-done">{t("已订阅")}</span> : <button className="btn sm" onClick={() => subscribe(r.feedUrl)} disabled={adding != null}>{adding === r.feedUrl ? <Loader2 size={13} className="spin" /> : <Plus size={13} />} {t("订阅")}</button>}
-                </div>
-              );
-            })}
+        {open && (results || error) && (
+          <div className="search-drop" onMouseDown={(event) => event.preventDefault()}>
+            {error ? <p className="drop-empty error-text" role="status">{error}</p>
+              : results?.length === 0 ? <div className="drop-empty"><SearchArt /><p className="muted small">{t("没有找到，换个关键词试试")}</p></div>
+              : results?.slice(0, 8).map((result) => <SubscriptionResult key={result.feedUrl} result={result} adding={adding}
+                subscribed={shows.some((show) => sameFeed(show.feedUrl, result.feedUrl))}
+                onOpen={() => { setOpen(false); setQ(""); go({ kind: "channel", input: result.feedUrl }); }}
+                onSubscribe={() => void subscribe(result.feedUrl)} />)}
           </div>
         )}
       </div>
@@ -178,13 +200,12 @@ export function AddDialog() {
   const [tab, setTab] = useState<"search" | "import">(useStore.getState().addTab === "import" ? "import" : "search");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
-  const [searching, setSearching] = useState(false);
-  const [results, setResults] = useState<SearchResult[] | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const timer = useRef<number | undefined>(undefined);
+  const { searching, results, error: searchError } = useSubscriptionSearch(tab === "search" ? q : "");
   const close = () => set({ addOpen: false });
   const add = async (value: string) => {
+    if (adding != null) return;
     setError(null); setAdding(value); setBusy(true);
     try {
       const r = await api.addSubscription(value);
@@ -195,14 +216,6 @@ export function AddDialog() {
   };
   // A link pasted into the search box is simply added.
   const pastedLink = looksLikeLink(q);
-  useEffect(() => {
-    window.clearTimeout(timer.current);
-    if (!q.trim() || pastedLink) { setResults(null); return; }
-    timer.current = window.setTimeout(async () => {
-      setSearching(true);
-      try { setResults((await api.searchPodcasts(q.trim(), /[\u4e00-\u9fff]/.test(q) ? "CN" : "US")).slice(0, 12)); } catch { setResults([]); } finally { setSearching(false); }
-    }, 300);
-  }, [q]);
   const head = (
     <div className="add-tabs" role="tablist">
       <button role="tab" aria-selected={tab === "search"} className={tab === "search" ? "on" : ""} onClick={() => { setTab("search"); setError(null); }}><Search size={15} /> {t("搜索节目")}</button>
@@ -215,27 +228,21 @@ export function AddDialog() {
         <form className="add-form" onSubmit={(e) => { e.preventDefault(); if (pastedLink) void add(q.trim()); else (document.activeElement as HTMLElement)?.blur(); }}>
           <div className="add-search">
             {pastedLink ? <Link2 size={16} /> : <Search size={16} />}
-            <input autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint={pastedLink ? "go" : "search"} placeholder={t("搜节目或粘贴链接")} />
+            <input autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} value={q} onChange={(e) => { setQ(e.target.value); setError(null); }} enterKeyHint={pastedLink ? "go" : "search"} placeholder={t("搜节目或粘贴链接")} />
             {(searching || busy) && <Loader2 size={14} className="spin muted" />}
           </div>
-          {error && <p className="error-text">{error}</p>}
+          {(error || searchError) && <p className="error-text" role="status">{error || searchError}</p>}
           <div className="add-results">
             {pastedLink ? (
               <div className="add-empty"><button type="submit" className="btn primary sm" disabled={busy}>{t("添加")}</button></div>
             ) : !q.trim() ? (
-              null
+              <div className="add-empty"><p className="muted small">{t("搜索 YouTube 频道或播客，也可粘贴视频、频道和播放列表链接。")}</p></div>
             ) : results && !results.length ? (
               <div className="add-empty"><SearchArt /><p className="muted small">{t("未找到节目")}</p></div>
-            ) : results?.map((r) => {
-              const done = shows.some((s) => s.feedUrl === r.feedUrl);
-              return (
-                <div key={r.feedUrl} className="drop-row">
-                  {r.cover ? <img src={r.cover} alt="" /> : <div className="cover-fallback">{r.title.slice(0, 1)}</div>}
-                  <div className="drop-meta"><BiTitle text={r.title} className="ep-name" subClassName="clamp1" /><p className="meta-line clamp1">{r.author}</p></div>
-                  {done ? <span className="sub-done">{t("已订阅")}</span> : <button type="button" className="btn sm" onClick={() => void add(r.feedUrl)} disabled={adding != null}>{adding === r.feedUrl ? <Loader2 size={13} className="spin" /> : <Plus size={13} />} {t("订阅")}</button>}
-                </div>
-              );
-            })}
+            ) : results?.slice(0, 12).map((result) => <SubscriptionResult key={result.feedUrl} result={result} adding={adding}
+              subscribed={shows.some((show) => sameFeed(show.feedUrl, result.feedUrl))}
+              onOpen={() => { close(); go({ kind: "channel", input: result.feedUrl }); }}
+              onSubscribe={() => void add(result.feedUrl)} />)}
           </div>
         </form>
       )}

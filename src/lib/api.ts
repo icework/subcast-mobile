@@ -53,7 +53,7 @@ export function setBlobMutatedHook(fn: (episodeId: string, kind: string) => void
 
 export interface Segment { start: number; end: number; text: string }
 export interface Transcript { episodeId: string; source: string; language: string; segments: Segment[] }
-export interface SearchResult { title: string; author: string; cover?: string; feedUrl: string; genre?: string; episodes?: number }
+export interface SearchResult { title: string; author: string; cover?: string; feedUrl: string; genre?: string; episodes?: number; source?: "youtube" }
 export interface ModelInfo { id: string; name: string; sizeMb: number; note: string; installed: boolean; /** Another app's copy, used in place (no download). */ from?: string | null }
 export interface Provider { id: string; name: string; protocol: "openai" | "anthropic" | "cli"; baseUrl: string; model: string; needsKey: boolean; keyUrl?: string; models?: string[]; group?: "relay" | "provider" | "local" | "cli" }
 export interface CloudAsr { id: string; name: string; note: string; protocol: "doubao" | "openai" | "deepseek"; baseUrl: string; model: string; models: string[]; keyUrl?: string; needsKey: boolean; chunkSecs?: number }
@@ -76,6 +76,7 @@ function qiaomuDetail(episodeId: string) {
 
 export const api = {
   addSubscription: (input: string) => invoke<{ show?: Show; episode?: Episode }>("add_subscription", { input }),
+  youtubeChannelFeed: (videoId: string) => invoke<string>("youtube_channel_feed", { videoId }),
   refreshShow: (id: string) => invoke<Show>("refresh_show", { id }),
   refreshAll: () => invoke<{ shows: number; newEpisodes: number; skipped: boolean }>("refresh_all"),
   listShows: () => invoke<Show[]>("list_shows"),

@@ -141,7 +141,7 @@ export function ImportPanel({ onDone }: { onDone?: () => void }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const has = (input: string) => {
     const normalized = normalizeFeedScheme(input);
-    return shows.some((s) => sameFeed(s.feedUrl, normalized) || (normalized.includes("/channel/") && s.feedUrl.includes(normalized.split("/channel/")[1].slice(2))));
+    return shows.some((s) => sameFeed(s.feedUrl, normalized));
   };
 
   const offer = (list: ImportItem[]) => {

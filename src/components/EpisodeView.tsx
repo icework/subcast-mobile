@@ -17,7 +17,7 @@ class PanelBoundary extends Component<{ children: ReactNode }, { error: string |
     ) : this.props.children;
   }
 }
-import { ChevronLeft, ChevronDown, ChevronRight, ListOrdered, Trash2, Check, BookOpen } from "lucide-react";
+import { ChevronLeft, ChevronDown, ChevronRight, ListOrdered, Trash2, Check, BookOpen, Loader2, Plus } from "lucide-react";
 import { isNoted, notedKeys, useNotes } from "../lib/notes";
 import { clearReadingSelection, hasActiveSelection, isHorizontallyScrollable } from "../lib/selection";
 import { LineActions, openLineActions } from "./LineActions";
@@ -25,9 +25,10 @@ import { useLongPress } from "../lib/longPress";
 import { DeepRead } from "./DeepRead";
 import { SkeletonEpisode } from "./Skeleton";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, type Episode } from "../lib/api";
+import { api, errorText, type Episode } from "../lib/api";
 import { date, duration, notesText } from "../lib/format";
-import { showName } from "../lib/picks";
+import { sameFeed, showName, youtubeChannelId } from "../lib/picks";
+import { scheduleAutoSync } from "../lib/sync";
 import { isZh, useZh, useZhParagraphs } from "../lib/zh";
 import { autoTranslate, loadTranscript, useJobs } from "../lib/jobs";
 import { useStore } from "../store";
@@ -284,12 +285,52 @@ function EpisodeActions({ ep, chapterCount, onChapters, close }: { ep: Episode; 
   const saved = useOffline((s) => s.saved[ep.id]);
   const progress = useOffline((s) => s.active[ep.id]);
   const [bookmarkMotion, setBookmarkMotion] = useState(0);
+  const [subscribing, setSubscribing] = useState(false);
+  const [channelFeed, setChannelFeed] = useState<string>();
+  useEffect(() => {
+    if (!ep.videoId || ep.showId !== "single") return;
+    let active = true;
+    void api.getBlob(ep.id, "youtube-channel-feed").then((feed) => {
+      if (active && feed) setChannelFeed(feed);
+    }, (error) => {
+      if (active) useStore.getState().notify(errorText(error));
+    });
+    return () => { active = false; };
+  }, [ep.id, ep.showId, ep.videoId]);
+  const channel = useStore((state) => state.shows.find((show) => show.kind === "youtube" && youtubeChannelId(show.feedUrl)
+    && (show.id === ep.showId || (channelFeed && sameFeed(show.feedUrl, channelFeed)))));
+  const subscribeChannel = async () => {
+    if (!ep.videoId || subscribing) return;
+    const { go, notify, reloadShows } = useStore.getState();
+    if (channel) { close(); go({ kind: "show", id: channel.id }); return; }
+    setSubscribing(true);
+    try {
+      const feed = channelFeed ?? await api.youtubeChannelFeed(ep.videoId);
+      setChannelFeed(feed);
+      const existing = useStore.getState().shows.find((show) => sameFeed(show.feedUrl, feed));
+      const show = existing ?? (await api.addSubscription(feed)).show;
+      if (!show) throw new Error(t("没有在这个页面找到 YouTube 频道"));
+      if (!existing) {
+        await reloadShows();
+        scheduleAutoSync();
+        notify(t("已订阅「{name}」", { name: showName(show.title) }));
+      } else {
+        close();
+        go({ kind: "show", id: show.id });
+      }
+    } catch (error) { notify(errorText(error)); }
+    finally { setSubscribing(false); }
+  };
   return <MobileSheet title={t("本集操作")} onClose={close}>
     <button className="favorite-row" aria-pressed={fav} onClick={() => {
       toggleFavorite(ep, false);
       setBookmarkMotion((n) => n + 1);
       selectionFeedback();
     }}><span key={bookmarkMotion} className={bookmarkMotion && fav ? "bookmark-placed" : undefined}><BrandGlyph name="saved" /></span>{fav ? t("取消收藏") : t("收藏这一集")}{fav && <Check className="row-check" />}</button>
+    {ep.videoId && <button type="button" disabled={subscribing} aria-busy={subscribing} onClick={() => void subscribeChannel()}>
+      {subscribing ? <Loader2 size={20} className="spin" aria-hidden /> : channel ? <Check size={20} aria-hidden /> : <Plus size={20} aria-hidden />}
+      {channel ? t("已订阅 · 查看") : t("订阅发布频道")}
+    </button>}
     {chapterCount > 0 && <button onClick={() => { close(); onChapters(); }}><ListOrdered size={20} />{t("章节")}<small>{chapterCount}</small></button>}
     {saved ? <>
       <button onClick={() => { close(); useStore.getState().go({ kind: "downloads" }); }}><BrandGlyph name="cache" />{t("管理离线音频")}<small>{bytes(saved.bytes)}</small></button>

@@ -47,6 +47,21 @@ pub struct VideoInfo {
     pub tracks: Vec<Track>,
     /// The spoken language, when YouTube marks one audio track as the original (videos with dubbed audio).
     pub original_language: Option<String>,
+    pub channel_id: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+pub struct VideoAuthor {
+    pub title: String,
+    pub author_name: String,
+    pub author_url: String,
+}
+
+pub async fn video_author(video_id: &str) -> Result<VideoAuthor> {
+    let metadata = net::client().get("https://www.youtube.com/oembed")
+        .query(&[("url", format!("https://www.youtube.com/watch?v={video_id}")), ("format", "json".into())])
+        .timeout(std::time::Duration::from_secs(8)).send().await?.error_for_status()?;
+    Ok(metadata.json().await?)
 }
 
 fn original_language(player: &Value) -> Option<String> {
@@ -107,6 +122,7 @@ async fn video_info_from(video_id: &str, list: Vec<(String, String, Option<u32>)
             description: d["shortDescription"].as_str().unwrap_or("").to_string(),
             tracks: tracks_of(&player, video_id, &name, &agent),
             original_language: original_language(&player),
+            channel_id: d["channelId"].as_str().filter(|id| crate::feeds::is_youtube_channel_id(id)).map(String::from),
         };
         if !info.tracks.is_empty() { return Ok(info); }
         if fallback.is_none() && !info.title.is_empty() { fallback = Some(info); }

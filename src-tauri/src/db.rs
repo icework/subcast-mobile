@@ -320,6 +320,12 @@ pub fn get_episode(conn: &Connection, id: &str) -> Result<Option<Episode>> {
     Ok(conn.query_row(&sql, [id], episode_from).optional()?)
 }
 
+pub fn subscribed_youtube_episode(conn: &Connection, video_id: &str) -> Result<Option<Episode>> {
+    let sql = format!("SELECT {EPISODE_COLS} FROM episodes e JOIN shows s ON s.id=e.show_id
+        WHERE e.video_id=?1 AND s.kind='youtube' ORDER BY s.updated_at DESC, s.id LIMIT 1");
+    Ok(conn.query_row(&sql, [video_id], episode_from).optional()?)
+}
+
 pub fn set_audio_url(conn: &Connection, id: &str, url: &str) -> Result<()> {
     conn.execute("UPDATE episodes SET audio_url=?2 WHERE id=?1", params![id, url])?;
     Ok(())

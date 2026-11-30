@@ -217,6 +217,8 @@ const dict: Record<string, string> = {
   "去发现节目": "Discover shows",
   "加载更多": "Load more",
   "YouTube 频道": "YouTube channel",
+  "订阅发布频道": "Subscribe to the creator’s channel",
+  "搜索 YouTube 频道或播客，也可粘贴视频、频道和播放列表链接。": "Search for YouTube channels or podcasts, or paste a video, channel or playlist link.",
   "播客": "Podcast",
   "收起": "Show less",
   "展开": "Show more",

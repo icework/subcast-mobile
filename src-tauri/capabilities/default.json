@@ -15,6 +15,7 @@
     "opener:default",
     "mobile:default",
     "allow-add-subscription",
+    "allow-youtube-channel-feed",
     "allow-refresh-show",
     "allow-refresh-all",
     "allow-list-shows",
