@@ -434,9 +434,11 @@ class MobilePlugin: Plugin {
           pop.permittedArrowDirections = []
         }
       } else {
+        #if compiler(>=6.4)
         if #available(iOS 27.0, *) {
           sheet.sheetPresentationController?.preferredPlacement = .center
         }
+        #endif
         if #available(iOS 15.0, *) {
           sheet.sheetPresentationController?.sourceView = nil
         }

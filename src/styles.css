@@ -475,6 +475,8 @@ svg { transition: transform .16s var(--ease); }
 .drop-row:hover { background: var(--soft); }
 .drop-row > img, .drop-row > .cover-fallback { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; }
 .drop-meta { flex: 1; min-width: 0; }
+.search-result-title { border: 0; background: transparent; padding: 0; text-align: start; cursor: pointer; }
+.search-result-title .meta-line { display: block; }
 .drop-meta .ep-name { font-size: 13.5px; -webkit-line-clamp: 1; }
 .page { padding: 12px 32px 90px; }
 .page > section { margin-top: 28px; }

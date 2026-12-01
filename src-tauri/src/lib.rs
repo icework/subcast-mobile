@@ -90,23 +90,66 @@ async fn fetch_any(state: &AppState, feed_url: &str, kind: &str) -> anyhow::Resu
 }
 
 async fn single_youtube(state: &AppState, video_id: &str) -> Res<Episode> {
-    let info = youtube::video_info(video_id).await.map_err(e)?;
+    let id = short_hash(&format!("single:{video_id}"), 20);
+    {
+        let conn = state.db.lock().unwrap();
+        if let Some(episode) = db::get_episode(&conn, &id).map_err(e)? { return Ok(episode); }
+        if let Some(episode) = db::subscribed_youtube_episode(&conn, video_id).map_err(e)? { return Ok(episode); }
+    }
+    let (title, notes, duration, feed, author_url) = match youtube::video_info(video_id).await {
+        Ok(info) => (info.title, format!("{}\n\n{}", info.author, info.description), info.duration,
+            info.channel_id.as_deref().map(feeds::channel_feed), None),
+        Err(_) => {
+            let author = youtube::video_author(video_id).await.map_err(e)?;
+            (author.title, author.author_name, None, None, Some(author.author_url))
+        }
+    };
     let ep = Episode {
-        id: short_hash(&format!("single:{video_id}"), 20),
+        id,
         show_id: "single".into(),
         guid: video_id.into(),
-        title: if info.title.is_empty() { video_id.to_string() } else { info.title },
+        title,
         published: Some(now_ms()),
-        duration: info.duration,
+        duration,
         video_id: Some(video_id.into()),
         link: Some(format!("https://www.youtube.com/watch?v={video_id}")),
         cover: Some(format!("https://i.ytimg.com/vi/{video_id}/hqdefault.jpg")),
-        notes: Some(format!("{}\n\n{}", info.author, info.description)),
+        notes: Some(notes),
         ..Default::default()
     };
     let mut conn = state.db.lock().unwrap();
     db::upsert_episodes(&mut conn, std::slice::from_ref(&ep)).map_err(e)?;
+    if let Some(feed) = feed { db::set_blob(&conn, &ep.id, "youtube-channel-feed", &feed).map_err(e)?; }
+    if let Some(url) = author_url { db::set_blob(&conn, &ep.id, "single-author-url", &url).map_err(e)?; }
     Ok(db::get_episode(&conn, &ep.id).map_err(e)?.unwrap_or(ep))
+}
+
+#[tauri::command]
+async fn youtube_channel_feed(state: State<'_, AppState>, video_id: String) -> Res<String> {
+    if !feeds::is_youtube_video_id(&video_id) { return Err("没有在这个页面找到 YouTube 频道".into()); }
+    let id = short_hash(&format!("single:{video_id}"), 20);
+    let author_url = {
+        let conn = state.db.lock().unwrap();
+        if let Some(feed) = db::get_blob(&conn, &id, "youtube-channel-feed").map_err(e)? {
+            if feeds::youtube_channel_id_from_feed(&feed).is_some() { return Ok(feed); }
+        }
+        db::get_blob(&conn, &id, "single-author-url").map_err(e)?
+    };
+    let url = match author_url {
+        Some(url) => url,
+        None => youtube::video_author(&video_id).await.map_err(e)?.author_url,
+    };
+    let parsed = reqwest::Url::parse(&url).map_err(e)?;
+    if !matches!(parsed.host_str(), Some("www.youtube.com" | "youtube.com" | "m.youtube.com")) {
+        return Err("没有在这个页面找到 YouTube 频道".into());
+    }
+    let feeds::Source::Feed(feed) = feeds::resolve(&url).await.map_err(e)? else {
+        return Err("没有在这个页面找到 YouTube 频道".into());
+    };
+    let channel = feeds::youtube_channel_id_from_feed(&feed).ok_or("没有在这个页面找到 YouTube 频道")?;
+    let feed = feeds::channel_feed(&channel);
+    db::set_blob(&state.db.lock().unwrap(), &id, "youtube-channel-feed", &feed).map_err(e)?;
+    Ok(feed)
 }
 
 pub(crate) enum Fetched { Show(Show, Vec<Episode>), Single(Episode) }
@@ -133,15 +176,7 @@ pub(crate) async fn fetch_input(state: &AppState, input: &str) -> Res<Fetched> {
             return Ok(Fetched::Single(ep));
         }
         feeds::Source::Xiaoyuzhou(url) => feeds::xiaoyuzhou_show(&url).await.map_err(e)?,
-        feeds::Source::Feed(url) => match feeds::fetch_show(&url, "podcast").await {
-            Ok(r) if !r.1.is_empty() => r,
-            // A channel with no long-form videos: fall back to everything it uploads.
-            other if url.contains("playlist_id=UULF") => {
-                let all = url.replace("playlist_id=UULF", "channel_id=UC");
-                match feeds::fetch_show(&all, "podcast").await { Ok(r) => r, Err(err) => return Err(other.err().map(e).unwrap_or_else(|| e(err))) }
-            }
-            other => other.map_err(e)?,
-        },
+        feeds::Source::Feed(url) => feeds::fetch_show(&url, "podcast").await.map_err(e)?,
     };
     if eps.is_empty() { return Err("这个订阅源里没有可播放的节目".into()); }
     Ok(Fetched::Show(show, eps))
@@ -151,7 +186,25 @@ pub(crate) async fn fetch_input(state: &AppState, input: &str) -> Res<Fetched> {
 async fn add_subscription(state: State<'_, AppState>, input: String) -> Res<Added> {
     match fetch_input(&state, &input).await? {
         Fetched::Single(ep) => Ok(Added { show: None, episode: Some(ep) }),
-        Fetched::Show(show, eps) => { store(&state, &show, &eps)?; Ok(Added { show: Some(show), episode: None }) }
+        Fetched::Show(mut show, mut eps) => {
+            if let Some(channel) = feeds::youtube_channel_id_from_feed(&show.feed_url) {
+                let mut conn = state.db.lock().unwrap();
+                if let Some(existing) = db::list_shows(&conn).map_err(e)?.into_iter().find(|existing|
+                    feeds::youtube_channel_id_from_feed(&existing.feed_url).as_deref() == Some(channel.as_str())) {
+                    show.id = existing.id;
+                    show.feed_url = existing.feed_url;
+                    for episode in &mut eps {
+                        episode.id = short_hash(&format!("{}:{}", show.id, episode.guid), 20);
+                        episode.show_id = show.id.clone();
+                    }
+                }
+                db::upsert_show(&conn, &show).map_err(e)?;
+                db::upsert_episodes(&mut conn, &eps).map_err(e)?;
+            } else {
+                store(&state, &show, &eps)?;
+            }
+            Ok(Added { show: Some(show), episode: None })
+        }
     }
 }
 
@@ -1109,7 +1162,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            add_subscription, refresh_show, refresh_all, list_shows, mark_show_seen, list_episodes, recent_episodes, get_episode, remove_show,
+            add_subscription, youtube_channel_feed, refresh_show, refresh_all, list_shows, mark_show_seen, list_episodes, recent_episodes, get_episode, remove_show,
             set_progress, search_podcasts, search_show, load_transcript, fetch_official_transcript, transcribe, cancel_job,
             get_blob, set_blob, get_settings, set_settings, set_api_key, has_api_key, llm_chat, translate_texts, shared_transcript, shared_exists, shared_guide, share_guide, log_listen, listening_stats, export_opml, share_translation, ui_ready, refresh_config, youtube_stream, audio_stream, prepare_youtube, youtube_tracks, use_youtube_track, qiaomu_detail, preview_show, list_models, tts_speak, tts_synthesize, clear_tts_cache, cached_show, save_image,
             download_episode, list_downloads, delete_download, clear_downloads, storage_info, clear_temp, full_notes,
