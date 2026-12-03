@@ -13,12 +13,27 @@ source "$HOME/.appstoreconnect/subcast.env"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ARCHIVE="$ROOT/src-tauri/gen/apple/build/subcast-mobile_iOS.xcarchive"
 OPTS="$(mktemp -t subcast-export).plist"
-trap 'rm -f "$OPTS"' EXIT
-
+# Keep CFBundleShortVersionString pinned to the approved TestFlight version (1.0.0) so external 公开测试 avoids Beta App Review.
+TESTFLIGHT_VERSION="${TESTFLIGHT_VERSION:-1.0.0}"
 cd "$ROOT"
-node -e "const f='src-tauri/tauri.conf.json',c=require('./'+f);c.bundle.iOS.bundleVersion='$BUILD';require('fs').writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
+ORIG_VERSION=$(node -p 'require("./src-tauri/tauri.conf.json").version')
+restore_version() {
+  rm -f "$OPTS"
+  node -e "const f='src-tauri/tauri.conf.json',c=require('./'+f);if(c.version!==process.argv[1]){c.version=process.argv[1];require('fs').writeFileSync(f,JSON.stringify(c,null,2)+'\n')}" "$ORIG_VERSION"
+}
+trap restore_version EXIT
+
+node -e "const f='src-tauri/tauri.conf.json',c=require('./'+f);c.version=process.argv[1];c.bundle.iOS.bundleVersion=process.argv[2];require('fs').writeFileSync(f,JSON.stringify(c,null,2)+'\n')" "$TESTFLIGHT_VERSION" "$BUILD"
 # The store edition: YouTube only through YouTube's own player, never downloaded (see src/lib/edition.ts).
 VITE_STORE=1 npx tauri ios build --archive-only --export-method app-store-connect --features store
+
+ARCHIVE_PLIST="$ARCHIVE/Products/Applications/SubCast.app/Info.plist"
+ACTUAL_VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ARCHIVE_PLIST")
+ACTUAL_BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$ARCHIVE_PLIST")
+if [[ "$ACTUAL_VER" != "$TESTFLIGHT_VERSION" || "$ACTUAL_BUILD" != "$BUILD" ]]; then
+  echo "Refusing TestFlight upload: archive has version=$ACTUAL_VER build=$ACTUAL_BUILD, expected version=$TESTFLIGHT_VERSION build=$BUILD" >&2
+  exit 1
+fi
 
 cat > "$OPTS" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
