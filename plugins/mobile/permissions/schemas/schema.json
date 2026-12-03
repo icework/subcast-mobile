@@ -307,6 +307,18 @@
           "markdownDescription": "Denies the clear_now_playing command without any pre-configured scope."
         },
         {
+          "description": "Enables the detect_clipboard_url command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-detect-clipboard-url",
+          "markdownDescription": "Enables the detect_clipboard_url command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the detect_clipboard_url command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-detect-clipboard-url",
+          "markdownDescription": "Denies the detect_clipboard_url command without any pre-configured scope."
+        },
+        {
           "description": "Enables the insets command without any pre-configured scope.",
           "type": "string",
           "const": "allow-insets",
@@ -367,6 +379,30 @@
           "markdownDescription": "Denies the present_settings_index command without any pre-configured scope."
         },
         {
+          "description": "Enables the read_clipboard_text command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-read-clipboard-text",
+          "markdownDescription": "Enables the read_clipboard_text command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the read_clipboard_text command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-read-clipboard-text",
+          "markdownDescription": "Denies the read_clipboard_text command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the read_text_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-read-text-file",
+          "markdownDescription": "Enables the read_text_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the read_text_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-read-text-file",
+          "markdownDescription": "Denies the read_text_file command without any pre-configured scope."
+        },
+        {
           "description": "Enables the register_listener command without any pre-configured scope.",
           "type": "string",
           "const": "allow-register-listener",
@@ -415,6 +451,18 @@
           "markdownDescription": "Denies the selection_feedback command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_appearance command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-appearance",
+          "markdownDescription": "Enables the set_appearance command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_appearance command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-appearance",
+          "markdownDescription": "Denies the set_appearance command without any pre-configured scope."
+        },
+        {
           "description": "Enables the share command without any pre-configured scope.",
           "type": "string",
           "const": "allow-share",
@@ -425,6 +473,18 @@
           "type": "string",
           "const": "deny-share",
           "markdownDescription": "Denies the share command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the take_pending_urls command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-take-pending-urls",
+          "markdownDescription": "Enables the take_pending_urls command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the take_pending_urls command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-take-pending-urls",
+          "markdownDescription": "Denies the take_pending_urls command without any pre-configured scope."
         },
         {
           "description": "Enables the update_glass_dock command without any pre-configured scope.",
@@ -439,10 +499,10 @@
           "markdownDescription": "Denies the update_glass_dock command without any pre-configured scope."
         },
         {
-          "description": "Share sheet and now-playing controls\n#### This default permission set includes:\n\n- `allow-share`\n- `allow-now-playing`\n- `allow-clear-now-playing`\n- `allow-insets`\n- `allow-selection-feedback`\n- `allow-podcast-audio`\n- `allow-update-glass-dock`\n- `allow-present-settings-index`\n- `allow-pick-text-file`\n- `allow-save-photo`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Share sheet and now-playing controls\n#### This default permission set includes:\n\n- `allow-share`\n- `allow-now-playing`\n- `allow-clear-now-playing`\n- `allow-insets`\n- `allow-selection-feedback`\n- `allow-podcast-audio`\n- `allow-update-glass-dock`\n- `allow-present-settings-index`\n- `allow-pick-text-file`\n- `allow-save-photo`\n- `allow-set-appearance`\n- `allow-read-text-file`\n- `allow-detect-clipboard-url`\n- `allow-read-clipboard-text`\n- `allow-take-pending-urls`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Share sheet and now-playing controls\n#### This default permission set includes:\n\n- `allow-share`\n- `allow-now-playing`\n- `allow-clear-now-playing`\n- `allow-insets`\n- `allow-selection-feedback`\n- `allow-podcast-audio`\n- `allow-update-glass-dock`\n- `allow-present-settings-index`\n- `allow-pick-text-file`\n- `allow-save-photo`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Share sheet and now-playing controls\n#### This default permission set includes:\n\n- `allow-share`\n- `allow-now-playing`\n- `allow-clear-now-playing`\n- `allow-insets`\n- `allow-selection-feedback`\n- `allow-podcast-audio`\n- `allow-update-glass-dock`\n- `allow-present-settings-index`\n- `allow-pick-text-file`\n- `allow-save-photo`\n- `allow-set-appearance`\n- `allow-read-text-file`\n- `allow-detect-clipboard-url`\n- `allow-read-clipboard-text`\n- `allow-take-pending-urls`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }

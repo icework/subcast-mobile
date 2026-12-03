@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Builds the iOS store edition and uploads it to TestFlight.
-#   scripts/testflight.sh <build-number>
+# Builds the iOS store edition, uploads it to TestFlight, and distributes to both 内部测试 and 公开测试.
+#   scripts/testflight.sh <build-number> [whats-new-zh] [whats-new-en]
+# Set SKIP_EXTERNAL=1 to skip submitting to the external 公开测试 group.
 # Needs ~/.appstoreconnect/subcast.env (ASC_KEY_ID, ASC_ISSUER_ID, ASC_PROFILE_UUID), the key at
 # ~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8, and an Apple Distribution certificate in the keychain.
 # Nothing secret lives in the repo.
 set -euo pipefail
-BUILD="${1:?usage: scripts/testflight.sh <build-number>}"
+BUILD="${1:?usage: scripts/testflight.sh <build-number> [whats-new-zh] [whats-new-en]}"
+WHATS_NEW_ZH="${2:-}"
+WHATS_NEW_EN="${3:-}"
 source "$HOME/.appstoreconnect/subcast.env"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ARCHIVE="$ROOT/src-tauri/gen/apple/build/subcast-mobile_iOS.xcarchive"
@@ -35,4 +38,8 @@ PLIST
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$OPTS" -exportPath "$(mktemp -d)" \
   -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8" \
   -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-echo "Uploaded build $BUILD. It reaches the 内部测试 group in TestFlight once Apple finishes processing."
+echo "Uploaded build $BUILD. It reaches 内部测试 automatically once Apple finishes processing."
+if [[ "${SKIP_EXTERNAL:-0}" != "1" ]]; then
+  echo "Waiting for build $BUILD processing and submitting to external TestFlight (公开测试)..."
+  node "$ROOT/scripts/testflight-external.mjs" "$BUILD" "$WHATS_NEW_ZH" "$WHATS_NEW_EN"
+fi

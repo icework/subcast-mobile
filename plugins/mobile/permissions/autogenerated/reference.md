@@ -14,6 +14,11 @@ Share sheet and now-playing controls
 - `allow-present-settings-index`
 - `allow-pick-text-file`
 - `allow-save-photo`
+- `allow-set-appearance`
+- `allow-read-text-file`
+- `allow-detect-clipboard-url`
+- `allow-read-clipboard-text`
+- `allow-take-pending-urls`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -48,6 +53,32 @@ Enables the clear_now_playing command without any pre-configured scope.
 <td>
 
 Denies the clear_now_playing command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:allow-detect-clipboard-url`
+
+</td>
+<td>
+
+Enables the detect_clipboard_url command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:deny-detect-clipboard-url`
+
+</td>
+<td>
+
+Denies the detect_clipboard_url command without any pre-configured scope.
 
 </td>
 </tr>
@@ -185,6 +216,58 @@ Denies the present_settings_index command without any pre-configured scope.
 <tr>
 <td>
 
+`mobile:allow-read-clipboard-text`
+
+</td>
+<td>
+
+Enables the read_clipboard_text command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:deny-read-clipboard-text`
+
+</td>
+<td>
+
+Denies the read_clipboard_text command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:allow-read-text-file`
+
+</td>
+<td>
+
+Enables the read_text_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:deny-read-text-file`
+
+</td>
+<td>
+
+Denies the read_text_file command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `mobile:allow-register-listener`
 
 </td>
@@ -289,6 +372,32 @@ Denies the selection_feedback command without any pre-configured scope.
 <tr>
 <td>
 
+`mobile:allow-set-appearance`
+
+</td>
+<td>
+
+Enables the set_appearance command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:deny-set-appearance`
+
+</td>
+<td>
+
+Denies the set_appearance command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `mobile:allow-share`
 
 </td>
@@ -308,6 +417,32 @@ Enables the share command without any pre-configured scope.
 <td>
 
 Denies the share command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:allow-take-pending-urls`
+
+</td>
+<td>
+
+Enables the take_pending_urls command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:deny-take-pending-urls`
+
+</td>
+<td>
+
+Denies the take_pending_urls command without any pre-configured scope.
 
 </td>
 </tr>

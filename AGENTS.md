@@ -6,8 +6,10 @@ The iOS / Android build of SubCast (desktop: `../subcast`). Read README.md first
   Interface text goes through `t("中文")` with translations in `src/locales/{en,ja,zh-TW}.ts`.
 - **Git**: short branch → PR → merge commit; never push to `main`.
 - **Shipping** is a store build (TestFlight / Play or a signed APK). There is no updater and no interface hot update.
-  TestFlight: `scripts/testflight.sh <build-number>` (bump the number every upload; key and IDs live in
-  `~/.appstoreconnect/`, never in the repo). New builds go to the internal group 内部测试 automatically.
+  TestFlight: `scripts/testflight.sh <build-number> [whats-new-zh] [whats-new-en]` (bump the number every upload;
+  key and IDs live in `~/.appstoreconnect/`, never in the repo). Default behavior distributes to BOTH the internal
+  group `内部测试` (automatic) and the external group `公开测试` via `scripts/testflight-external.mjs` (pass
+  `SKIP_EXTERNAL=1` only when explicitly skipping external testing).
 - **Phones have no local ASR, no yt-dlp, no local AI agents.** Transcription is cloud only (`cloud.rs`); YouTube
   audio and streams come from InnerTube (`youtube.rs::streams`, chunked `download_stream`).
 - **Tauri commands**: Rust function + `invoke_handler` + `src-tauri/build.rs` COMMANDS + `capabilities/default.json`.
@@ -25,4 +27,5 @@ The iOS / Android build of SubCast (desktop: `../subcast`). Read README.md first
 - **WebView traps**: no `window.confirm/alert/prompt` (use `ask()` from `src/lib/confirm.ts`); select store slices with
   `useShallow`; never define components inside components.
 - **Secrets**: never in the repo, logs or prompts (API keys, signing keys, Apple credentials).
-- **Design**: no vertical side-stripe accents (border-left bars).
+- **Design**: no vertical side-stripe accents (border-left bars); prefer `lucide-react` icons over hand-drawn SVGs.
+- **Reasoning / thinking models**: Reasoning models share `max_tokens` between hidden thinking and visible output, so reading a 3–5 hour transcript easily exhausts small caps with 0 visible text. Never pass small `maxTokens` (such as 160, 2500, 3600, or 8000) to `llmChat`: use `>= 32768` for full-episode/cross-podcast tasks (`>= 300_000` transcript chars for 5h+ episodes) and `>= 8192` for short utility calls. Always respect `settings.thinkingMode` (`"off" | "auto" | "high"`, default `"off"`) and preserve `llm.rs::chat`'s automatic thinking-disable hints, HTTP 400 budget step-down, and thinking-exhaustion retry.
