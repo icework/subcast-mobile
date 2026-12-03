@@ -1,4 +1,6 @@
 import { ConfirmHost } from "./components/ConfirmHost";
+import { UpdatePill } from "./components/AppUpdate";
+import { checkOnLaunch } from "./lib/appUpdate";
 import { useShallow } from "zustand/react/shallow";
 import { SelectionTools } from "./components/SelectionTools";
 import { useLayout } from "./lib/layout";
@@ -160,6 +162,7 @@ export default function App() {
     // (uiserver.rs watch_launch / resumed) instead of counting as rendered.
     void init().then(() => {
       startAutoSync();
+      void checkOnLaunch();
       void firstRunSetup();
       void api.uiReady().then((info) => useStore.setState({ uiBuild: info.build })).catch(() => {});
       void api.takePendingUrls().then(handleIncomingUrls).catch(() => {});
@@ -328,6 +331,7 @@ export default function App() {
       {addOpen && <AddDialog />}
       <SelectionTools />
       <ConfirmHost />
+      <UpdatePill />
       <Toast />
     </div>
   );

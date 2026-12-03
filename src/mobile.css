@@ -776,3 +776,11 @@ button { touch-action: manipulation; }
 .qr-scan-frame { position: relative; width: min(64vw, 280px); aspect-ratio: 1; border-radius: 18px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45); border: 2px solid rgba(255, 255, 255, 0.85); }
 .qr-scan-hint { position: absolute; left: 24px; right: 24px; bottom: calc(env(safe-area-inset-bottom, 0px) + 48px); margin: 0; text-align: center; color: #fff; font-size: 15px; line-height: 1.45; text-wrap: balance; }
 .qr-scan-close { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); right: 14px; width: 44px; height: 44px; border-radius: 22px; border: 0; background: rgba(0, 0, 0, 0.5); color: #fff; display: grid; place-items: center; }
+
+/* App update (Android sideload): status text in the About row, download progress over any screen. */
+/* Icon first, label next to it, status on the right; the generic rule would push a lone icon to the end. */
+.ios-setting-action.update-action { justify-content: flex-start; }
+.ios-setting-action.update-action > svg { margin: 0; color: var(--accent); }
+.ios-setting-action.update-action .update-status { margin-inline-start: auto; }
+.update-pill { position: fixed; left: 50%; bottom: calc(var(--nav-h) + var(--safe-bottom) + 12px); transform: translateX(-50%); z-index: 110; display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; overflow: hidden; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.update-pill-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform-origin: left center; transition: transform .2s linear; }

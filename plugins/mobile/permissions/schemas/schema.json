@@ -295,6 +295,18 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the check_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-check-update",
+          "markdownDescription": "Enables the check_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the check_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-check-update",
+          "markdownDescription": "Denies the check_update command without any pre-configured scope."
+        },
+        {
           "description": "Enables the clear_now_playing command without any pre-configured scope.",
           "type": "string",
           "const": "allow-clear-now-playing",
@@ -329,6 +341,18 @@
           "type": "string",
           "const": "deny-insets",
           "markdownDescription": "Denies the insets command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the install_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-install-update",
+          "markdownDescription": "Enables the install_update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the install_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-install-update",
+          "markdownDescription": "Denies the install_update command without any pre-configured scope."
         },
         {
           "description": "Enables the now_playing command without any pre-configured scope.",
@@ -499,10 +523,10 @@
           "markdownDescription": "Denies the update_glass_dock command without any pre-configured scope."
         },
         {
-          "description": "Share sheet and now-playing controls\n#### This default permission set includes:\n\n- `allow-share`\n- `allow-now-playing`\n- `allow-clear-now-playing`\n- `allow-insets`\n- `allow-selection-feedback`\n- `allow-podcast-audio`\n- `allow-update-glass-dock`\n- `allow-present-settings-index`\n- `allow-pick-text-file`\n- `allow-save-photo`\n- `allow-set-appearance`\n- `allow-read-text-file`\n- `allow-detect-clipboard-url`\n- `allow-read-clipboard-text`\n- `allow-take-pending-urls`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Share sheet and now-playing controls\n#### This default permission set includes:\n\n- `allow-share`\n- `allow-now-playing`\n- `allow-clear-now-playing`\n- `allow-insets`\n- `allow-selection-feedback`\n- `allow-podcast-audio`\n- `allow-update-glass-dock`\n- `allow-present-settings-index`\n- `allow-pick-text-file`\n- `allow-save-photo`\n- `allow-set-appearance`\n- `allow-read-text-file`\n- `allow-detect-clipboard-url`\n- `allow-read-clipboard-text`\n- `allow-take-pending-urls`\n- `allow-check-update`\n- `allow-install-update`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Share sheet and now-playing controls\n#### This default permission set includes:\n\n- `allow-share`\n- `allow-now-playing`\n- `allow-clear-now-playing`\n- `allow-insets`\n- `allow-selection-feedback`\n- `allow-podcast-audio`\n- `allow-update-glass-dock`\n- `allow-present-settings-index`\n- `allow-pick-text-file`\n- `allow-save-photo`\n- `allow-set-appearance`\n- `allow-read-text-file`\n- `allow-detect-clipboard-url`\n- `allow-read-clipboard-text`\n- `allow-take-pending-urls`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Share sheet and now-playing controls\n#### This default permission set includes:\n\n- `allow-share`\n- `allow-now-playing`\n- `allow-clear-now-playing`\n- `allow-insets`\n- `allow-selection-feedback`\n- `allow-podcast-audio`\n- `allow-update-glass-dock`\n- `allow-present-settings-index`\n- `allow-pick-text-file`\n- `allow-save-photo`\n- `allow-set-appearance`\n- `allow-read-text-file`\n- `allow-detect-clipboard-url`\n- `allow-read-clipboard-text`\n- `allow-take-pending-urls`\n- `allow-check-update`\n- `allow-install-update`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }
