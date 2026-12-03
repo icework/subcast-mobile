@@ -29,13 +29,13 @@ export function UpdateGroup() {
   return (
     <SettingGroup footer={footer}>
       {phase === "available" && latest ? (
-        <button className="ios-setting-action" onClick={() => void installAppUpdate()}>
-          <Download size={20} />{t("更新到 {version}", { version: latest.version })}
+        <button className="ios-setting-action update-action" onClick={() => void installAppUpdate()}>
+          <Download size={20} /><span>{t("更新到 {version}", { version: latest.version })}</span>
         </button>
       ) : (
-        <button className="ios-setting-action" disabled={busy} onClick={() => void checkAppUpdate()}>
+        <button className="ios-setting-action update-action" disabled={busy} onClick={() => void checkAppUpdate()}>
           {busy ? <Loader2 size={20} className="spin" /> : <RefreshCw size={20} />}
-          {t("检查更新")}
+          <span>{t("检查更新")}</span>
           {status && <span className="muted small update-status">{status}</span>}
         </button>
       )}
