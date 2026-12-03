@@ -2,9 +2,9 @@ import { ask } from "../lib/confirm";
 import { useShallow } from "zustand/react/shallow";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { BookOpen, Check, ChevronLeft, ChevronRight, ChevronDown, ExternalLink, Github, Loader2, MessageCircle, RefreshCw, Trash2, Captions, HardDrive, Info, PlayCircle, Mic, Volume2, SlidersHorizontal, Sparkles, Share } from "lucide-react";
+import { BookOpen, Check, ChevronLeft, ChevronRight, ChevronDown, Cloud, ExternalLink, Github, Loader2, MessageCircle, RefreshCw, Trash2, Captions, HardDrive, Info, PlayCircle, Mic, Volume2, SlidersHorizontal, Sparkles, Share } from "lucide-react";
 import { getVersion } from "@tauri-apps/api/app";
-import { ASR_SERVICES } from "../lib/settings";
+import { DEFAULT_SYNC, ASR_SERVICES } from "../lib/settings";
 import { stopSpeaking } from "../lib/tts";
 import logoUrl from "../assets/logo.png";
 import wechatQr from "../assets/about-wechat-qr.jpg";
@@ -22,10 +22,11 @@ import { ModelSettings } from "./ModelSettings";
 import { ReadingSettings } from "./ReadingSettings";
 import { RATES } from "./Players";
 import { SettingGroup, SettingSelect, SettingsSwitch, SettingText, NO_AUTO, KeyField, KeyRow } from "./SettingRows";
-import type { Settings } from "../lib/settings";
+import type { Settings, ThemeSetting } from "../lib/settings";
 
 import { ReadAloudSettings } from "./ReadAloud";
 import { SyncSettings } from "./SyncSettings";
+import { UpdateGroup } from "./AppUpdate";
 
 /** One default model for translation and the guide; Q&A starts with it and can switch in the chat box. */
 function DefaultButton({ id, isDefault }: { id: string; isDefault: boolean }) {
@@ -45,7 +46,13 @@ function ProviderEditor({ p, onChange }: { p: Provider; onChange: (p: Provider) 
   const [live, setLive] = useState<string[] | null>(null);
   const [fetching, setFetching] = useState(false);
   const [advanced, setAdvanced] = useState(false);
-  useEffect(() => { setKey(""); setLive(null); setAdvanced(!p.needsKey); api.hasApiKey(p.id).then(setHasKey).catch(() => setHasKey(false)); }, [p.id]);
+  useEffect(() => {
+    setKey(""); setLive(null); setAdvanced(!p.needsKey);
+    const refresh = () => api.hasApiKey(p.id).then(setHasKey).catch(() => setHasKey(false));
+    void refresh();
+    window.addEventListener("subcast-keys-changed", refresh);
+    return () => window.removeEventListener("subcast-keys-changed", refresh);
+  }, [p.id]);
   const fetchModels = async () => {
     setFetching(true); setTesting(null); setTestOk(false);
     try { if (key.trim()) await saveKey(); const ids = await api.listModels(p); setLive(ids); if (!ids.length) setTesting(t("这个服务没有返回模型列表，请手动填写")); }
@@ -105,6 +112,7 @@ const SETTING_GROUPS = [
     { id: "tts", label: tk("朗读"), Icon: Volume2, symbol: "speaker.wave.2" },
   ],
   [
+    { id: "sync", label: tk("跨设备同步"), Icon: Cloud, symbol: "arrow.triangle.2.circlepath.icloud" },
     { id: "general", label: tk("通用"), Icon: SlidersHorizontal, symbol: "slider.horizontal.3" },
     { id: "storage", label: tk("存储"), Icon: HardDrive, symbol: "internaldrive" },
   ],
@@ -114,7 +122,7 @@ const SETTING_GROUPS = [
 ] as const;
 const SETTING_PAGES = SETTING_GROUPS.flat();
 type Section = typeof SETTING_PAGES[number]["id"];
-const LEGACY: Record<string, Section> = { overview: "reading", subtitles: "reading", ai: "model", shortcuts: "playback", sync: "general" };
+const LEGACY: Record<string, Section> = { overview: "reading", subtitles: "reading", ai: "model", shortcuts: "playback" };
 function settingPage(id: string | undefined) {
   return id ? SETTING_PAGES.find((row) => row.id === (LEGACY[id] ?? id)) : undefined;
 }
@@ -126,6 +134,9 @@ export function SettingsDialog() {
   const presentation = useRef<Promise<string | null> | null>(null);
   const [provider, setProvider] = useState<string | null>(null);
   const providerName = useStore((state) => provider ? state.settings.providers[provider]?.name : undefined);
+  const syncSettings = useStore((state) => state.settings.sync);
+  const syncCfg = { ...DEFAULT_SYNC, ...(syncSettings ?? {}) };
+  const syncOn = syncCfg.cloudEnabled || (IS_MAC && syncCfg.icloudEnabled) || syncCfg.webdavEnabled;
   const lang = useLang((s) => s.lang);
   const close = () => { stopSpeaking(); useStore.setState({ settingsOpen: false }); };
 
@@ -158,7 +169,12 @@ export function SettingsDialog() {
   </> : undefined}>
     <div className="settings">
       {!section && !nativeIndex && SETTING_GROUPS.map((group) => <nav className="settings-list" key={group[0].id} aria-label={t("设置")}>
-        {group.map(({ id, label, Icon }) => <button key={id} onClick={() => setSection(id)}><Icon aria-hidden /><span>{t(label)}</span><ChevronRight size={18} aria-hidden /></button>)}
+        {group.map(({ id, label, Icon }) => <button key={id} onClick={() => setSection(id)}>
+          <Icon aria-hidden />
+          <span>{t(label)}</span>
+          {id === "sync" && syncOn && <span className="sync-badge on">{t("已开启")}</span>}
+          <ChevronRight size={18} aria-hidden />
+        </button>)}
       </nav>)}
       {section && <div className="settings-body" key={section}>
         {section === "playback" && <PlaybackSettings />}
@@ -166,6 +182,7 @@ export function SettingsDialog() {
         {section === "asr" && <TranscriptionSettings />}
         {section === "model" && <ModelSettings ProviderEditor={ProviderEditor} editing={provider} setEditing={setProvider} />}
         {section === "tts" && <ReadAloudSettings />}
+        {section === "sync" && <SyncSettings />}
         {section === "general" && <GeneralSettings />}
         {section === "storage" && <Storage />}
         {section === "about" && <About />}
@@ -226,6 +243,11 @@ function GeneralSettings() {
   };
   return <>
     <SettingGroup title={t("界面")}>
+      <SettingSelect<ThemeSetting> label={t("外观")} value={settings.theme ?? "auto"} options={[
+        ["auto", t("跟随系统")],
+        ["light", t("浅色")],
+        ["dark", t("深色")],
+      ]} onChange={(theme) => void saveSettings({ theme })} />
       <SettingSelect<LangSetting> label={t("界面语言")} value={settings.uiLang} options={[
         ["auto", t("跟随系统（{name}）", { name: LANGS.find((l) => l.id === systemLang())?.name ?? "" })],
         ...LANGS.map((language) => [language.id, language.name] as const),
@@ -239,7 +261,6 @@ function GeneralSettings() {
         catch (error) { notify(errorText(error)); }
       }}>{t("导出 OPML")}<Share size={17} aria-hidden /></button>
     </SettingGroup>
-    <SyncSettings />
     <SettingGroup title={t("网络")}>
       <form className="ios-setting-field" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); void saveProxy(); }}>
         <label htmlFor="settings-proxy">{t("代理")}</label>
@@ -333,6 +354,7 @@ function About() {
         <h2>SubCast</h2>
         <p>{t("版本 {version}", { version })}</p>
       </div>
+      <UpdateGroup />
       <SettingGroup>
         <button className="ios-setting-action" onClick={() => void openUrl(`${REPO}/issues/new`)}><MessageCircle size={20} />{t("反馈问题")}<ExternalLink size={16} /></button>
         <button className="ios-setting-action" onClick={() => void openUrl(`${REPO}#readme`)}><BookOpen size={20} />{t("使用说明")}<ExternalLink size={16} /></button>
