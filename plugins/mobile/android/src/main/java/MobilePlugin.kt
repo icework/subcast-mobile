@@ -287,6 +287,46 @@ class MobilePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve()
     }
 
+    /** Latest Android release from subcast.qiaomu.ai: {version, notes, size}. Network work runs off the main thread. */
+    @Command
+    fun checkUpdate(invoke: Invoke) {
+        Thread {
+            try {
+                val r = AppUpdater.manifest()
+                invoke.resolve(JSObject().apply {
+                    put("version", r.version)
+                    put("notes", r.notes)
+                    put("size", r.size)
+                })
+            } catch (e: Exception) {
+                invoke.reject(e.message ?: "update check failed")
+            }
+        }.start()
+    }
+
+    /** Downloads the latest APK (event `update-progress`), checks its sha256, then opens the system installer. */
+    @Command
+    fun installUpdate(invoke: Invoke) {
+        Thread {
+            try {
+                val release = AppUpdater.manifest()
+                val apk = AppUpdater.download(activity, release) { received, total ->
+                    runOnMain { trigger("update-progress", JSObject().apply { put("received", received); put("total", total) }) }
+                }
+                runOnMain {
+                    try {
+                        activity.startActivity(AppUpdater.installIntent(activity, apk))
+                        invoke.resolve()
+                    } catch (e: Exception) {
+                        invoke.reject(e.message ?: "cannot open the installer")
+                    }
+                }
+            } catch (e: Exception) {
+                invoke.reject(e.message ?: "update failed")
+            }
+        }.start()
+    }
+
     @Command
     fun share(invoke: Invoke) {
         val args = invoke.parseArgs(ShareArgs::class.java)

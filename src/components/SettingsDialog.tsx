@@ -26,6 +26,7 @@ import type { Settings, ThemeSetting } from "../lib/settings";
 
 import { ReadAloudSettings } from "./ReadAloud";
 import { SyncSettings } from "./SyncSettings";
+import { UpdateGroup } from "./AppUpdate";
 
 /** One default model for translation and the guide; Q&A starts with it and can switch in the chat box. */
 function DefaultButton({ id, isDefault }: { id: string; isDefault: boolean }) {
@@ -353,6 +354,7 @@ function About() {
         <h2>SubCast</h2>
         <p>{t("版本 {version}", { version })}</p>
       </div>
+      <UpdateGroup />
       <SettingGroup>
         <button className="ios-setting-action" onClick={() => void openUrl(`${REPO}/issues/new`)}><MessageCircle size={20} />{t("反馈问题")}<ExternalLink size={16} /></button>
         <button className="ios-setting-action" onClick={() => void openUrl(`${REPO}#readme`)}><BookOpen size={20} />{t("使用说明")}<ExternalLink size={16} /></button>

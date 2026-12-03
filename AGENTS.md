@@ -16,6 +16,7 @@ The iOS / Android build of SubCast (desktop: `../subcast`). Read README.md first
   Native plugin commands (`plugins/mobile`): `build.rs` COMMANDS + `permissions/default.toml`. `addPluginListener`
   needs `register_listener` / `remove_listener` allowed there, or events silently never arrive.
 - **Android**: the WebView has no `env(safe-area-inset-*)`; insets come from the plugin as `--safe-top/--safe-bottom`.
+- **Android updates**: sideload builds update themselves from `subcast.qiaomu.ai/download/mobile.json`, which `scripts/release-android.sh --publish` writes (`src/lib/appUpdate.ts`, plugin `AppUpdater.kt`). The APK must be signed with the same release keystore, and the version must rise, or Android refuses the update. The Play edition (`--store`) drops `REQUEST_INSTALL_PACKAGES` and never checks.
   Release serves the UI from `http://localhost:14327`, so cleartext stays allowed.
 - **Driving the simulator** (agent device access off): during `npm run ios`, write `public/__nav.json`
   (see `src/lib/devnav.ts`); WebView console lines land in `/tmp/subcast-webview.log`. Android: `adb shell input tap`

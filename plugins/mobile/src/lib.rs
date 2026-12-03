@@ -390,9 +390,36 @@ async fn take_pending_urls<R: Runtime>(app: tauri::AppHandle<R>) -> Result<Vec<S
     }
 }
 
+/// Android sideload updates. Both commands read the fixed manifest `subcast.qiaomu.ai/download/mobile.json`
+/// natively (it sends no CORS headers), so the page can never point the installer at another APK.
+/// `check_update` returns {version, notes, size}; `install_update` downloads the APK, checks its sha256 and opens the
+/// system installer, sending `update-progress` {received, total} while it downloads.
+async fn android_only<R: Runtime>(app: tauri::AppHandle<R>, method: &str) -> Result<Value, String> {
+    #[cfg(target_os = "android")]
+    {
+        let Some(handle) = app.state::<Mobile<R>>().0.clone() else { return Err("no native plugin".into()) };
+        handle.run_mobile_plugin_async::<Value>(method, Value::Null).await.map_err(|e| e.to_string())
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, method);
+        Err("only on Android".into())
+    }
+}
+
+#[tauri::command]
+async fn check_update<R: Runtime>(app: tauri::AppHandle<R>) -> Result<Value, String> {
+    android_only(app, "checkUpdate").await
+}
+
+#[tauri::command]
+async fn install_update<R: Runtime>(app: tauri::AppHandle<R>) -> Result<Value, String> {
+    android_only(app, "installUpdate").await
+}
+
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("mobile")
-        .invoke_handler(tauri::generate_handler![share, now_playing, clear_now_playing, insets, selection_feedback, podcast_audio, update_glass_dock, present_settings_index, pick_text_file, save_photo, set_appearance, read_text_file, detect_clipboard_url, read_clipboard_text, take_pending_urls])
+        .invoke_handler(tauri::generate_handler![share, now_playing, clear_now_playing, insets, selection_feedback, podcast_audio, update_glass_dock, present_settings_index, pick_text_file, save_photo, set_appearance, read_text_file, detect_clipboard_url, read_clipboard_text, take_pending_urls, check_update, install_update])
         .setup(|app, api| {
             #[cfg(target_os = "android")]
             let handle = Some(api.register_android_plugin("ai.qiaomu.subcast.mobileplugin", "MobilePlugin")?);

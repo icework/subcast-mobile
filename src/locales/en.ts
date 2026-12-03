@@ -1753,6 +1753,13 @@ const dict: Record<string, string> = {
   "对准电脑上「云同步」里的二维码": "Point at the QR code under Cloud Sync on your computer",
   "这台设备不能打开相机，请粘贴同步口令": "This device can't open the camera. Paste the sync code instead",
   "没能打开相机。请在系统设置里允许 SubCast 使用相机，或粘贴同步口令": "Couldn't open the camera. Allow SubCast to use it in system settings, or paste the sync code",
+  "有新版本 {version}": "New version {version}",
+  "下载并安装": "Download and install",
+  "已是最新版本": "You're up to date",
+  "正在下载 {percent}": "Downloading {percent}",
+  "检查失败，请稍后重试": "Couldn't check. Try again later",
+  "更新到 {version}": "Update to {version}",
+  "正在下载更新 {percent}": "Downloading update {percent}",
 };
 
 export default dict;

@@ -19,6 +19,8 @@ Share sheet and now-playing controls
 - `allow-detect-clipboard-url`
 - `allow-read-clipboard-text`
 - `allow-take-pending-urls`
+- `allow-check-update`
+- `allow-install-update`
 - `allow-register-listener`
 - `allow-remove-listener`
 
@@ -30,6 +32,32 @@ Share sheet and now-playing controls
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`mobile:allow-check-update`
+
+</td>
+<td>
+
+Enables the check_update command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:deny-check-update`
+
+</td>
+<td>
+
+Denies the check_update command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>
@@ -105,6 +133,32 @@ Enables the insets command without any pre-configured scope.
 <td>
 
 Denies the insets command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:allow-install-update`
+
+</td>
+<td>
+
+Enables the install_update command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`mobile:deny-install-update`
+
+</td>
+<td>
+
+Denies the install_update command without any pre-configured scope.
 
 </td>
 </tr>
